@@ -9,14 +9,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, describe_problem, not_found
-from app.models import Lead, LeadStatus, Niche, Preview
+from app.models import EventKind, Lead, LeadEvent, LeadSource, LeadStatus, Niche, Preview, User
 from app.schemas import ImportRow, ImportRowResult, LeadCreate, LeadUpdate
+from app.services.contacts import clean_phone, require_contact
+from app.services.events import is_paid, log, set_status
 
 _NICHE_WORDS = {
     Niche.EVENT_CENTRE: {"event", "events", "event centre", "event center", "event hall", "hall"},
     Niche.CAR_PROPERTY: {
         "car", "cars", "car dealer", "cars and property", "property", "real estate", "auto", "car property",
     },
+    Niche.HOTEL_SHORTLET: {
+        "hotel", "hotels", "shortlet", "short let", "short-let", "hotel and short-let", "hotels and short-lets",
+        "hotel shortlet", "apartment", "guest house", "lodge",
+    },
+    Niche.CLINIC_SPA: {"clinic", "clinics", "dentist", "dental clinic", "hospital", "clinic and spa", "clinic spa"},
     Niche.SALON_FOOD: {
         "salon", "food", "restaurant", "salon and food", "barber", "spa", "kitchen", "catering", "salon food",
     },
@@ -42,10 +49,18 @@ async def count_by_status(db: AsyncSession, user_id: uuid.UUID) -> dict[LeadStat
     return {status: found.get(status.value, 0) for status in LeadStatus}
 
 
-async def create_lead(db: AsyncSession, user_id: uuid.UUID, data: LeadCreate) -> Lead:
-    lead = Lead(user_id=user_id, **data.model_dump())
+async def create_lead(db: AsyncSession, user: User, data: LeadCreate) -> Lead:
+    values = data.model_dump() | {"phone": clean_phone(data.phone, user.country)}
+    lead = Lead(user_id=user.id, currency=user.currency, source=LeadSource.MANUAL.value, **values)
+    require_contact(lead)
+    return await add_lead(db, lead)
+
+
+async def add_lead(db: AsyncSession, lead: Lead) -> Lead:
     db.add(lead)
     try:
+        await db.flush()
+        log(db, lead, EventKind.ADDED, source=lead.source)
         await db.commit()
     except IntegrityError as exc:
         raise duplicate_phone() from exc
@@ -53,14 +68,18 @@ async def create_lead(db: AsyncSession, user_id: uuid.UUID, data: LeadCreate) ->
     return lead
 
 
-async def update_lead(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, data: LeadUpdate) -> Lead:
-    lead = await get_lead(db, user_id, lead_id, lock=True)
+async def update_lead(db: AsyncSession, user: User, lead_id: uuid.UUID, data: LeadUpdate) -> Lead:
+    lead = await get_lead(db, user.id, lead_id, lock=True)
     changes = data.model_dump(exclude_unset=True)
+    if "phone" in changes:
+        changes["phone"] = clean_phone(data.phone, user.country)
     status = changes.pop("status", None)
-    if status is not None and status != lead.status:
-        await _change_status(db, lead, LeadStatus(status))
     for name, value in changes.items():
         setattr(lead, name, value)
+    if changes.keys() & {"phone", "email", "instagram_handle", "facebook_url"}:
+        require_contact(lead)
+    if status is not None and status != lead.status:
+        await _change_status(db, lead, LeadStatus(status))
     try:
         await db.commit()
     except IntegrityError as exc:
@@ -71,19 +90,17 @@ async def update_lead(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, 
 async def _change_status(db: AsyncSession, lead: Lead, status: LeadStatus) -> None:
     """Keep the pipeline and the public page in step.
 
-    LIVE is set only by publishing the site as live. Leaving LIVE puts the
-    concept strip back, and archiving takes a concept page offline.
+    Archiving takes a concept page offline. A page that was handed over goes back
+    to being a concept when the lead moves to a stage before the deposit.
     """
-    if status is LeadStatus.LIVE:
-        raise AppError(409, "use_go_live", "Mark the preview as live to move this lead to Live.")
     preview = await db.scalar(select(Preview).where(Preview.lead_id == lead.id).with_for_update())
     if preview is not None:
         if status is LeadStatus.ARCHIVED:
             if preview.is_concept:
                 preview.is_published = False
-        elif lead.status == LeadStatus.LIVE:
+        elif not is_paid(status):
             preview.is_concept = True
-    lead.status = status.value
+    set_status(db, lead, status)
 
 
 def _parse_niche(raw: str) -> str:
@@ -91,7 +108,7 @@ def _parse_niche(raw: str) -> str:
     return next((niche.value for niche, names in _NICHE_WORDS.items() if words in names), raw)
 
 
-async def check_import(db: AsyncSession, user_id: uuid.UUID, rows: list[ImportRow]) -> list[ImportRowResult]:
+async def check_import(db: AsyncSession, user: User, rows: list[ImportRow]) -> list[ImportRowResult]:
     results: list[ImportRowResult] = []
     first_seen: dict[str, int] = {}
     for index, row in enumerate(rows):
@@ -102,6 +119,7 @@ async def check_import(db: AsyncSession, user_id: uuid.UUID, rows: list[ImportRo
                     "niche": _parse_niche(row.niche),
                     "area": row.area,
                     "phone": row.phone,
+                    "email": row.email,
                     "instagram_handle": row.instagram_url,
                     "existing_url": row.existing_url,
                     "notes": row.notes,
@@ -111,11 +129,20 @@ async def check_import(db: AsyncSession, user_id: uuid.UUID, rows: list[ImportRo
             errors = {str(item["loc"][0]): _row_problem(item) for item in exc.errors()}
             results.append(ImportRowResult(index=index, errors=errors, lead=None))
             continue
-        earlier = first_seen.setdefault(lead.phone, index)
-        errors = {} if earlier == index else {"phone": f"Same phone number as row {earlier + 1}."}
+        try:
+            lead.phone = clean_phone(lead.phone, user.country)
+        except AppError as exc:
+            results.append(ImportRowResult(index=index, errors=exc.fields, lead=None))
+            continue
+        errors = {}
+        if lead.phone:
+            earlier = first_seen.setdefault(lead.phone, index)
+            errors = {} if earlier == index else {"phone": f"Same phone number as row {earlier + 1}."}
+        elif not (lead.email or lead.instagram_handle):
+            errors = {"phone": "Add a phone number, an email or an Instagram name."}
         results.append(ImportRowResult(index=index, errors=errors, lead=lead))
 
-    existing = set(await db.scalars(select(Lead.phone).where(Lead.user_id == user_id, Lead.phone.in_(first_seen))))
+    existing = set(await db.scalars(select(Lead.phone).where(Lead.user_id == user.id, Lead.phone.in_(first_seen))))
     for result in results:
         if result.lead and result.lead.phone in existing:
             result.errors = {"phone": "You already have a lead with this phone number."}
@@ -124,17 +151,22 @@ async def check_import(db: AsyncSession, user_id: uuid.UUID, rows: list[ImportRo
 
 def _row_problem(error: Mapping[str, Any]) -> str:
     if error["loc"][0] == "niche":
-        return "Use event centre, cars and property, or salon and food."
+        return "Use event centre, cars and property, salon and food, clinic and spa, or hotel and short-let."
     return describe_problem(error)
 
 
-async def import_leads(db: AsyncSession, user_id: uuid.UUID, leads: list[LeadCreate]) -> int:
+async def import_leads(db: AsyncSession, user: User, leads: list[LeadCreate]) -> int:
+    shared = {"user_id": user.id, "currency": user.currency, "source": LeadSource.CSV.value}
     created = await db.scalars(
         insert(Lead)
-        .values([{"user_id": user_id, **lead.model_dump()} for lead in leads])
+        .values([shared | lead.model_dump() for lead in leads])
         .on_conflict_do_nothing(constraint="leads_user_phone_key")
         .returning(Lead.id)
     )
-    total = len(created.all())
+    ids = created.all()
+    db.add_all(
+        LeadEvent(lead_id=lead_id, user_id=user.id, kind=EventKind.ADDED.value, detail={"source": "csv"})
+        for lead_id in ids
+    )
     await db.commit()
-    return total
+    return len(ids)

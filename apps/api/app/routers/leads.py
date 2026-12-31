@@ -2,13 +2,27 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_limit
 from app.deps import CurrentUser, Db
-from app.models import Lead, LeadStatus, Niche, Photo, Pitch, PitchKind, Preview
+from app.models import (
+    Channel,
+    EventKind,
+    Lead,
+    LeadEvent,
+    LeadStatus,
+    Niche,
+    Opportunity,
+    Photo,
+    Pitch,
+    PitchKind,
+    Preview,
+)
 from app.schemas import (
+    EventOut,
+    FollowUpChange,
     ImportRequest,
     ImportResult,
     LeadCreate,
@@ -17,10 +31,12 @@ from app.schemas import (
     LeadUpdate,
     PitchCreate,
     PitchDraft,
+    PreviewContent,
 )
 from app.services import leads as service
+from app.services.events import advance, log, schedule_after_message
 from app.services.jobs import enqueue
-from app.services.pitch import missing_checks, write_pitch
+from app.services.pitch import missing_checks, write_message
 from app.services.previews import preview_url
 from app.worker.tasks import delete_photo_files
 
@@ -34,9 +50,10 @@ async def list_leads(
     q: Annotated[str, Query(max_length=80)] = "",
     status: LeadStatus | None = None,
     niche: Niche | None = None,
+    opportunity: Opportunity | None = None,
     area: Annotated[str, Query(max_length=60)] = "",
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 25,
+    page_size: Annotated[int, Query(ge=1, le=300)] = 25,
 ) -> LeadPage:
     filters = [Lead.user_id == user.id]
     # Archived leads stay out of the way until they are asked for.
@@ -45,6 +62,8 @@ async def list_leads(
         filters.append(Lead.business_name.icontains(q.strip(), autoescape=True))
     if niche:
         filters.append(Lead.niche == niche)
+    if opportunity:
+        filters.append(Lead.opportunity == opportunity)
     if area:
         filters.append(Lead.area == area)
 
@@ -69,20 +88,20 @@ async def list_leads(
 
 @router.post("", status_code=201)
 async def create_lead(data: LeadCreate, user: CurrentUser, db: Db) -> LeadOut:
-    return LeadOut.model_validate(await service.create_lead(db, user.id, data))
+    return LeadOut.model_validate(await service.create_lead(db, user, data))
 
 
 @router.post("/import")
 async def import_leads(data: ImportRequest, user: CurrentUser, db: Db) -> ImportResult:
     """Check rows, and save them only when every row is good and dry_run is off."""
     await enforce_limit("import", str(user.id), limit=60, window_seconds=3600)
-    rows = await service.check_import(db, user.id, data.rows)
+    rows = await service.check_import(db, user, data.rows)
     if data.dry_run:
         return ImportResult(rows=rows, imported=0)
     good = [row.lead for row in rows if row.lead and not row.errors]
     if len(good) != len(rows):
         raise AppError(409, "rows_need_fixes", "Some rows still need a fix. Check the file again.")
-    return ImportResult(rows=rows, imported=await service.import_leads(db, user.id, good))
+    return ImportResult(rows=rows, imported=await service.import_leads(db, user, good))
 
 
 @router.get("/{lead_id}")
@@ -92,7 +111,7 @@ async def read_lead(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> LeadOut:
 
 @router.patch("/{lead_id}")
 async def update_lead(lead_id: uuid.UUID, data: LeadUpdate, user: CurrentUser, db: Db) -> LeadOut:
-    return LeadOut.model_validate(await service.update_lead(db, user.id, lead_id, data))
+    return LeadOut.model_validate(await service.update_lead(db, user, lead_id, data))
 
 
 @router.delete("/{lead_id}", status_code=204)
@@ -105,30 +124,58 @@ async def delete_lead(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> None:
         await enqueue(delete_photo_files, photo_ids)
 
 
-@router.get("/{lead_id}/pitch")
-async def draft_pitch(lead_id: uuid.UUID, user: CurrentUser, db: Db, kind: PitchKind = PitchKind.FIRST) -> PitchDraft:
+@router.get("/{lead_id}/events")
+async def read_events(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> list[EventOut]:
     lead = await service.get_lead(db, user.id, lead_id)
-    slug = await db.scalar(select(Preview.slug).where(Preview.lead_id == lead.id, Preview.is_published))
-    url = preview_url(slug) if slug else None
+    rows = await db.scalars(
+        select(LeadEvent).where(LeadEvent.lead_id == lead.id).order_by(LeadEvent.created_at.desc()).limit(100)
+    )
+    return [EventOut.model_validate(row) for row in rows]
+
+
+@router.get("/{lead_id}/pitch")
+async def draft_pitch(
+    lead_id: uuid.UUID,
+    user: CurrentUser,
+    db: Db,
+    kind: PitchKind = PitchKind.FIRST,
+    channel: Channel = Channel.WHATSAPP,
+) -> PitchDraft:
+    lead = await service.get_lead(db, user.id, lead_id)
+    preview = await db.scalar(select(Preview).where(Preview.lead_id == lead.id, Preview.is_published))
+    if preview is None or preview.published_content is None:
+        return PitchDraft(subject="", message="", preview_url=None, missing_checks=missing_checks(lead))
+    url = preview_url(preview.slug)
+    audit = PreviewContent.model_validate(preview.published_content["content"]).audit
+    message = write_message(user, lead, kind, channel, url, audit)
     return PitchDraft(
-        message=write_pitch(user, lead, kind, url) if url else "",
-        phone=lead.phone,
-        preview_url=url,
-        missing_checks=missing_checks(lead),
+        subject=message.subject, message=message.body, preview_url=url, missing_checks=missing_checks(lead)
     )
 
 
 @router.post("/{lead_id}/pitches", status_code=201)
 async def record_pitch(lead_id: uuid.UUID, data: PitchCreate, user: CurrentUser, db: Db) -> LeadOut:
-    """Record that the person opened WhatsApp with this pitch. FirstLook never sends it."""
+    """Record that the person opened a chat or an email with this message. FirstLook never sends it."""
     lead = await service.get_lead(db, user.id, lead_id, lock=True)
     published = await db.scalar(select(Preview.id).where(Preview.lead_id == lead.id, Preview.is_published))
     if published is None:
-        raise AppError(409, "no_preview", "Publish a preview before you pitch.")
-    db.add(Pitch(lead_id=lead.id, user_id=user.id, kind=data.kind.value, previous_status=lead.status))
+        raise AppError(409, "no_preview", "Publish a preview before you message them.")
+    is_first = data.kind is PitchKind.FIRST
+    db.add(
+        Pitch(
+            lead_id=lead.id,
+            user_id=user.id,
+            kind=data.kind.value,
+            channel=data.channel.value,
+            previous_status=lead.status,
+            previous_step=lead.follow_up_step,
+            previous_follow_up_at=lead.follow_up_at,
+        )
+    )
+    log(db, lead, EventKind.CONTACTED if is_first else EventKind.FOLLOWED_UP, channel=data.channel.value)
+    advance(db, lead, LeadStatus.CONTACTED)
+    schedule_after_message(lead, is_first=is_first)
     lead.last_pitched_at = await db.scalar(select(func.now()))
-    if lead.status in {LeadStatus.NEW, LeadStatus.DEMO_READY}:
-        lead.status = LeadStatus.PITCHED.value
     await db.commit()
     return LeadOut.model_validate(lead)
 
@@ -139,11 +186,24 @@ async def undo_pitch(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> LeadOut:
     newest = select(Pitch).where(Pitch.lead_id == lead.id).order_by(Pitch.created_at.desc(), Pitch.id)
     latest = await db.scalar(newest.limit(1))
     if latest is None:
-        raise AppError(409, "nothing_to_undo", "There is no pitch to undo.")
+        raise AppError(409, "nothing_to_undo", "There is no message to undo.")
+    # Everything recorded in the same moment as the message goes with it.
+    await db.execute(delete(LeadEvent).where(LeadEvent.lead_id == lead.id, LeadEvent.created_at == latest.created_at))
     await db.delete(latest)
     await db.flush()
     lead.last_pitched_at = await db.scalar(select(func.max(Pitch.created_at)).where(Pitch.lead_id == lead.id))
-    if lead.status == LeadStatus.PITCHED:
+    lead.follow_up_step, lead.follow_up_at = latest.previous_step, latest.previous_follow_up_at
+    if lead.status == LeadStatus.CONTACTED:
         lead.status = latest.previous_status
+    await db.commit()
+    return LeadOut.model_validate(lead)
+
+
+@router.put("/{lead_id}/follow-up")
+async def change_follow_up(lead_id: uuid.UUID, data: FollowUpChange, user: CurrentUser, db: Db) -> LeadOut:
+    lead = await service.get_lead(db, user.id, lead_id, lock=True)
+    if data.at is not None and lead.follow_up_step == 0:
+        lead.follow_up_step = 1
+    lead.follow_up_at = data.at
     await db.commit()
     return LeadOut.model_validate(lead)

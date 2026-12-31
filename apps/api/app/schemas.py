@@ -2,7 +2,8 @@
 
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import urlsplit
 
@@ -14,12 +15,28 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    PlainSerializer,
     StringConstraints,
     model_validator,
 )
 
-from app.models import LeadStatus, LicenseTier, Niche, PhotoStatus, PitchKind
-from app.services.phone import normalise_phone
+from app.models import (
+    Channel,
+    Currency,
+    EventKind,
+    LeadSource,
+    LeadStatus,
+    LicenseTier,
+    LoadStatus,
+    Niche,
+    Opportunity,
+    PaymentStatus,
+    PhotoStatus,
+    PitchKind,
+    ProfileKind,
+    SiteState,
+)
+from app.services.finder.trades import TRADES
 
 PREVIEW_LINK_TOKEN = "[Preview link]"  # noqa: S105
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -68,6 +85,16 @@ def map_link(value: str) -> str:
     return url
 
 
+def facebook_page(value: str) -> str:
+    text = value.strip()
+    url = web_url(
+        text if "facebook.com" in text or "fb.com" in text else f"https://www.facebook.com/{text.lstrip('@')}"
+    )
+    if not re.fullmatch(r"(www\.|m\.|web\.)?(facebook|fb)\.com", urlsplit(url).hostname or ""):
+        raise ValueError("Paste the address of their Facebook page.")
+    return url.replace("http://", "https://", 1)
+
+
 def instagram_handle(value: str) -> str:
     handle = value.strip()
     if "instagram.com" in handle:
@@ -78,12 +105,12 @@ def instagram_handle(value: str) -> str:
     return handle
 
 
+def _trimmed(value: Any) -> Any:
+    return _clean(value).strip() if isinstance(value, str) else value
+
+
 def _text(max_length: int, min_length: int = 0) -> Any:
-    return Annotated[
-        str,
-        BeforeValidator(_clean),
-        StringConstraints(strip_whitespace=True, min_length=min_length, max_length=max_length),
-    ]
+    return Annotated[str, BeforeValidator(_trimmed), StringConstraints(min_length=min_length, max_length=max_length)]
 
 
 def _line(max_length: int, min_length: int = 0) -> Any:
@@ -93,12 +120,25 @@ def _line(max_length: int, min_length: int = 0) -> Any:
 Name = _line(80, 1)
 Area = _line(60, 1)
 Notes = _text(4000)
-Phone = Annotated[str, StringConstraints(max_length=40), AfterValidator(normalise_phone)]
+# Checked against the person's own country in app/services/contacts.py.
+Phone = Annotated[Annotated[str, StringConstraints(max_length=40)] | None, BeforeValidator(_blank_to_none)]
+OptionalEmail = Annotated[
+    Annotated[EmailStr, AfterValidator(lambda value: value.strip().lower())] | None, BeforeValidator(_blank_to_none)
+]
+Money = Annotated[
+    Decimal,
+    Field(ge=0, le=Decimal("999999999999"), decimal_places=2),
+    PlainSerializer(float, return_type=float, when_used="json"),
+]
 OptionalUrl = Annotated[
     Annotated[str, StringConstraints(max_length=500), AfterValidator(web_url)] | None, BeforeValidator(_blank_to_none)
 ]
 OptionalMapLink = Annotated[
     Annotated[str, StringConstraints(max_length=500), AfterValidator(map_link)] | None, BeforeValidator(_blank_to_none)
+]
+OptionalFacebook = Annotated[
+    Annotated[str, StringConstraints(max_length=500), AfterValidator(facebook_page)] | None,
+    BeforeValidator(_blank_to_none),
 ]
 OptionalHandle = Annotated[
     Annotated[str, StringConstraints(max_length=200), AfterValidator(instagram_handle)] | None,
@@ -125,15 +165,52 @@ class VerifyRequest(Input):
     token: Annotated[str, StringConstraints(min_length=20, max_length=128)]
 
 
+def _known_trades(values: list[str]) -> list[str]:
+    if unknown := set(values) - set(TRADES):
+        raise ValueError(f"Unknown kind of business: {', '.join(sorted(unknown))}")
+    return list(dict.fromkeys(values))
+
+
+def _secure_link(value: str) -> str:
+    url = web_url(value)
+    if not url.startswith("https://"):
+        raise ValueError("Use a payment link that starts with https://.")
+    return url
+
+
+class PaymentDetails(Input):
+    bank_name: _line(80) = ""  # type: ignore[valid-type]
+    account_name: _line(100) = ""  # type: ignore[valid-type]
+    account_number: Annotated[_line(40), StringConstraints(pattern=r"^[A-Za-z0-9 -]*$")] = ""  # type: ignore[valid-type]
+    payment_link: Annotated[
+        Annotated[str, StringConstraints(max_length=500), AfterValidator(_secure_link)] | None,
+        BeforeValidator(_blank_to_none),
+    ] = None
+
+    @property
+    def is_usable(self) -> bool:
+        return bool(self.payment_link or (self.bank_name and self.account_number))
+
+
 class ProfileUpdate(Input):
     display_name: Name | None = None  # type: ignore[valid-type]
-    whatsapp_number: Phone | None = None
+    brand_name: _line(80) | None = None  # type: ignore[valid-type]
+    whatsapp_number: Phone = None
+    contact_email: OptionalEmail = None
     pitch_template: _text(1500, 1) | None = None  # type: ignore[valid-type]
+    profile_kind: ProfileKind | None = None
+    country: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")] | None = None
+    currency: Currency | None = None
+    channel: Channel | None = None
+    trades: Annotated[list[str], Field(max_length=8), AfterValidator(_known_trades)] | None = None
+    payment_details: PaymentDetails | None = None
 
     @model_validator(mode="after")
     def check_values(self) -> Self:
-        if "display_name" in self.model_fields_set and self.display_name is None:
-            raise ValueError("Enter your name.")
+        can_be_empty = {"whatsapp_number", "contact_email", "pitch_template"}
+        for name in self.model_fields_set - can_be_empty:
+            if getattr(self, name) is None:
+                raise ValueError("Enter your name." if name == "display_name" else f"{name} cannot be empty")
         if self.pitch_template is not None and PREVIEW_LINK_TOKEN not in self.pitch_template:
             raise ValueError(f"Keep {PREVIEW_LINK_TOKEN} in the message, or there is nothing to open.")
         return self
@@ -143,9 +220,19 @@ class ProfileOut(Output):
     id: uuid.UUID
     email: str
     display_name: str
+    brand_name: str
     whatsapp_number: str | None
-    pitch_template: str
+    contact_email: str | None
+    pitch_template: str | None
     license_tier: LicenseTier
+    profile_kind: ProfileKind
+    country: str
+    currency: Currency
+    channel: Channel
+    trades: list[str]
+    logo_id: uuid.UUID | None
+    payment_details: PaymentDetails
+    onboarded_at: datetime | None
 
 
 # Leads
@@ -162,9 +249,12 @@ class LeadCreate(Input):
     business_name: Name  # type: ignore[valid-type]
     niche: Niche
     area: Area  # type: ignore[valid-type]
-    phone: Phone
+    phone: Phone = None
+    email: OptionalEmail = None
     instagram_handle: OptionalHandle = None
+    facebook_url: OptionalFacebook = None
     existing_url: OptionalUrl = None
+    opportunity: Opportunity = Opportunity.NO_WEBSITE
     notes: Notes = ""  # type: ignore[valid-type]
 
 
@@ -172,9 +262,15 @@ class LeadUpdate(Input):
     business_name: Name | None = None  # type: ignore[valid-type]
     niche: Niche | None = None
     area: Area | None = None  # type: ignore[valid-type]
-    phone: Phone | None = None
+    phone: Phone = None
+    email: OptionalEmail = None
     instagram_handle: OptionalHandle = None
+    facebook_url: OptionalFacebook = None
     existing_url: OptionalUrl = None
+    opportunity: Opportunity | None = None
+    deal_value: Money | None = None
+    currency: Currency | None = None
+    handover_notes: Notes | None = None  # type: ignore[valid-type]
     notes: Notes | None = None  # type: ignore[valid-type]
     status: LeadStatus | None = None
     verification_checks: Checks | None = None
@@ -182,7 +278,9 @@ class LeadUpdate(Input):
 
     @model_validator(mode="after")
     def required_stay_set(self) -> Self:
-        nullable = {"instagram_handle", "existing_url", "call_at"}
+        nullable = {
+            "phone", "email", "instagram_handle", "facebook_url", "existing_url", "call_at", "deal_value",
+        }  # fmt: skip
         for name in self.model_fields_set - nullable:
             if getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be empty")
@@ -194,10 +292,19 @@ class LeadOut(Output):
     business_name: str
     niche: Niche
     area: str
-    phone: str
+    phone: str | None
+    email: str | None
     instagram_handle: str | None
+    facebook_url: str | None
     existing_url: str | None
     status: LeadStatus
+    opportunity: Opportunity
+    source: LeadSource
+    deal_value: Money | None
+    currency: Currency
+    handover_notes: str
+    follow_up_step: int
+    follow_up_at: datetime | None
     verification_checks: Checks
     notes: str
     call_at: datetime | None
@@ -221,6 +328,7 @@ class ImportRow(Input):
     niche: str = Field(default="", max_length=100)
     area: str = Field(default="", max_length=500)
     phone: str = Field(default="", max_length=100)
+    email: str = Field(default="", max_length=300)
     instagram_url: str = Field(default="", max_length=500)
     existing_url: str = Field(default="", max_length=1000)
     notes: str = Field(default="", max_length=8000)
@@ -242,12 +350,57 @@ class ImportResult(BaseModel):
     imported: int
 
 
+class EventOut(Output):
+    id: uuid.UUID
+    kind: EventKind
+    detail: dict[str, Any]
+    created_at: datetime
+
+
+class LeadEventOut(EventOut):
+    lead_id: uuid.UUID
+    business_name: str
+
+
+class MoneyTotals(BaseModel):
+    currency: Currency
+    pipeline: Money
+    collected: Money
+    pending: Money
+
+
 class DashboardOut(BaseModel):
     status_counts: dict[LeadStatus, int]
+    money: list[MoneyTotals]
+    contacted: int
+    won: int
+    follow_ups_due: int
     ready: list[LeadOut]
-    follow_ups: list[LeadOut]
     replies: list[LeadOut]
     calls: list[LeadOut]
+    recent: list[LeadEventOut]
+
+
+class NoticesOut(BaseModel):
+    unread: int
+    items: list[LeadEventOut]
+
+
+class FollowUpItem(BaseModel):
+    lead: LeadOut
+    views: int
+    last_viewed_at: datetime | None
+
+
+class FollowUpsOut(BaseModel):
+    due: list[FollowUpItem]
+    upcoming: list[FollowUpItem]
+
+
+class FollowUpChange(Input):
+    """A new date, or null to stop reminders for this lead."""
+
+    at: AwareDatetime | None
 
 
 # Photos
@@ -273,6 +426,22 @@ class PreviewItem(Input):
     is_sample: bool = False
 
 
+class ReviewCount(Input):
+    rating: Annotated[
+        Decimal, Field(ge=0, le=5, decimal_places=1), PlainSerializer(float, return_type=float, when_used="json")
+    ]
+    reviews: int = Field(ge=0, le=1_000_000)
+
+
+class Audit(Input):
+    """Review numbers the user read on Google and typed in, with the day they looked."""
+
+    own: ReviewCount
+    nearby: list[ReviewCount] = Field(min_length=1, max_length=3)
+    checked_on: date
+    tips: list[_line(140, 1)] = Field(default_factory=list, max_length=3)  # type: ignore[valid-type]
+
+
 class PreviewContent(Input):
     headline: _line(90, 1)  # type: ignore[valid-type]
     subheadline: _line(200) = ""  # type: ignore[valid-type]
@@ -285,6 +454,8 @@ class PreviewContent(Input):
     map_url: OptionalMapLink = None
     accent: Accent = "rust"
     photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=8)
+    show_before: bool = True
+    audit: Audit | None = None
     # Lines written by AI that the person has not confirmed yet.
     unreviewed: list[CopyField] = Field(default_factory=list, max_length=3)
 
@@ -323,26 +494,133 @@ class PreviewSummary(BaseModel):
     accent: Accent
 
 
+class Maker(BaseModel):
+    """Who made this concept, so the business can answer them."""
+
+    name: str
+    whatsapp_number: str | None
+    email: str | None
+    logo_id: uuid.UUID | None
+
+
 class PublicPreview(BaseModel):
     slug: str
     template_key: Niche
     business_name: str
     area: str
-    phone: str
+    phone: str | None
     is_concept: bool
+    opportunity: Opportunity
+    maker: Maker | None
     content: PreviewContent
     photos: list[PhotoOut]
+
+
+class ViewReport(Input):
+    id: uuid.UUID
+    seconds: int = Field(ge=0, le=3600)
 
 
 # Pitches
 
 
 class PitchDraft(BaseModel):
+    subject: str
     message: str
-    phone: str
     preview_url: str | None
     missing_checks: list[str]
 
 
 class PitchCreate(Input):
     kind: PitchKind
+    channel: Channel
+
+
+# Finder
+
+Bucket = Literal["no_website", "broken_website", "has_website"]
+
+
+class AreaOut(Output):
+    id: uuid.UUID
+    name: str
+    label: str
+    status: LoadStatus
+
+
+class FoundPlaceOut(Output):
+    id: str
+    name: str
+    address: str
+    phone: str | None
+    is_mobile: bool
+    email: str | None
+    website: str | None
+    facebook_url: str | None
+    instagram_handle: str | None
+    site_state: SiteState
+    lead_id: uuid.UUID | None
+
+
+class FinderPage(BaseModel):
+    items: list[FoundPlaceOut]
+    total: int
+    page: int
+    page_size: int
+    counts: dict[Bucket, int]
+    # Websites still being checked. The counts can change until this reaches zero.
+    checking: int
+
+
+class FinderSave(Input):
+    place_id: str = Field(min_length=1, max_length=80)
+    trade: Annotated[str, AfterValidator(lambda value: _known_trades([value])[0])]
+    area_id: uuid.UUID
+
+
+class SavedSearchIn(Input):
+    area_id: uuid.UUID
+    trade: Annotated[str, AfterValidator(lambda value: _known_trades([value])[0])]
+    bucket: Bucket
+
+
+class SavedSearchOut(BaseModel):
+    id: uuid.UUID
+    trade: str
+    bucket: Bucket
+    area: AreaOut
+
+
+# Payment requests
+
+
+class PaymentWrite(Input):
+    client_name: _line(100, 1)  # type: ignore[valid-type]
+    scope: _text(1000, 1)  # type: ignore[valid-type]
+    currency: Currency
+    total: Annotated[Money, Field(gt=0)]
+    deposit_percent: int = Field(ge=1, le=100)
+
+
+class PaymentMove(Input):
+    status: PaymentStatus
+
+
+class PaymentOut(BaseModel):
+    id: uuid.UUID
+    lead_id: uuid.UUID
+    business_name: str
+    number: str
+    client_name: str
+    scope: str
+    currency: Currency
+    total: Money
+    deposit_percent: int
+    deposit: Money
+    balance: Money
+    status: PaymentStatus
+    payment_details: PaymentDetails
+    created_at: datetime
+    sent_at: datetime | None
+    deposit_paid_at: datetime | None
+    paid_at: datetime | None

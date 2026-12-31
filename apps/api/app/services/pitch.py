@@ -1,23 +1,10 @@
+"""Messages written for the reason a business is a lead. The person always sends them by hand."""
+
 import re
+from dataclasses import dataclass
 
-from app.models import Lead, PitchKind, User
-from app.schemas import PREVIEW_LINK_TOKEN, Checks
-
-DEFAULT_TEMPLATE = f"""Good day. My name is [Your name] and I build websites.
-
-I noticed [Business name] in [Area] has no working website, so I made a preview you can open on your phone:
-{PREVIEW_LINK_TOKEN}
-
-It is only a concept. If you like it, I can set it up for you. Can we talk this week?
-
-[Your name]"""
-
-FOLLOW_UP_TEMPLATE = f"""Good day. A few days ago I sent you a website preview for [Business name]:
-{PREVIEW_LINK_TOKEN}
-
-Did it open well on your phone? If you want anything changed, tell me and I will update it.
-
-[Your name]"""
+from app.models import Channel, Lead, Opportunity, PitchKind, ProfileKind, User
+from app.schemas import PREVIEW_LINK_TOKEN, Audit, Checks
 
 CHECK_LABELS = {
     "no_site": "No working website",
@@ -26,22 +13,93 @@ CHECK_LABELS = {
     "public_only": "Public info only",
 }
 
-_TOKEN = re.compile(r"\[(Your name|Your number|Business name|Area|Preview link)\]")
+_INTRODUCTIONS = {
+    ProfileKind.SOLO: "My name is [Your name] and I build websites.",
+    ProfileKind.AGENCY: "This is [Your name] from [Your brand]. We build websites for local businesses.",
+    ProfileKind.SIDE: "My name is [Your name]. I make simple websites for businesses near me.",
+}
+_REASONS = {
+    Opportunity.NO_WEBSITE: (
+        "I noticed [Business name] in [Area] has no working website, so I made a preview you can open on your phone:"
+    ),
+    Opportunity.BROKEN_WEBSITE: (
+        "I tried to open the website for [Business name] and it did not load properly. "
+        "I made a preview of a new one you can open on your phone:"
+    ),
+    Opportunity.FEW_REVIEWS: (
+        "I looked up [Business name] in [Area] and made a short page with an idea for your website. "
+        "You can open it on your phone:"
+    ),
+}
+_CLOSING = "It is only a concept. If you like it, I can set it up for you. Can we talk this week?"
+_FOLLOW_UPS = {
+    1: (
+        "A few days ago I sent you a website preview for [Business name]:",
+        "Did it open well on your phone? If you want anything changed, tell me and I will update it.",
+    ),
+    2: (
+        "I made this website preview for [Business name] last week:",
+        "I will not keep messaging you about it. If you want it, now or later, reply here and I will set it up.",
+    ),
+}
+_TOKEN = re.compile(r"\[(Your name|Your brand|Your number|Business name|Area|Preview link)\]")
 
 
-def write_pitch(user: User, lead: Lead, kind: PitchKind, preview_url: str) -> str:
-    template = FOLLOW_UP_TEMPLATE if kind is PitchKind.FOLLOW_UP else (user.pitch_template or DEFAULT_TEMPLATE)
+@dataclass(frozen=True)
+class Message:
+    subject: str
+    body: str
+
+
+def _review_gap(audit: Audit) -> str:
+    counts = sorted(item.reviews for item in audit.nearby)
+    others = f"{counts[0]:,} to {counts[-1]:,}" if counts[0] != counts[-1] else f"{counts[0]:,}"
+    own = "1 review" if audit.own.reviews == 1 else f"{audit.own.reviews:,} reviews"
+    return (
+        f"I looked up [Business name] on Google. It has {own}, and the top places nearby have {others}. "
+        "I made a short page that shows this, with an idea for your website:"
+    )
+
+
+def default_first_message(kind: ProfileKind, lead: Lead, channel: Channel, audit: Audit | None) -> str:
+    opportunity = Opportunity(lead.opportunity)
+    reason = _review_gap(audit) if opportunity is Opportunity.FEW_REVIEWS and audit else _REASONS[opportunity]
+    parts = ["Good day.", f"{reason}\n{PREVIEW_LINK_TOKEN}", _CLOSING]
+    if channel in {Channel.INSTAGRAM, Channel.FACEBOOK}:
+        # A direct message is read as a chat, so it keeps to one short paragraph around the link.
+        return f"Good day. {_INTRODUCTIONS[kind]} {reason}\n{PREVIEW_LINK_TOKEN}\n\n{_CLOSING}"
+    parts[0] = f"Good day. {_INTRODUCTIONS[kind]}"
+    return "\n\n".join([*parts, _signature(kind)])
+
+
+def _signature(kind: ProfileKind) -> str:
+    return "[Your name]\n[Your brand]" if kind is ProfileKind.AGENCY else "[Your name]"
+
+
+def write_message(
+    user: User, lead: Lead, kind: PitchKind, channel: Channel, preview_url: str, audit: Audit | None
+) -> Message:
+    profile = ProfileKind(user.profile_kind)
+    if kind is PitchKind.FOLLOW_UP:
+        opening, closing = _FOLLOW_UPS[2 if lead.follow_up_step >= 2 else 1]
+        template = f"Good day. {opening}\n{PREVIEW_LINK_TOKEN}\n\n{closing}\n\n{_signature(profile)}"
+        subject = f"Your website preview, {lead.business_name}"
+    else:
+        template = user.pitch_template or default_first_message(profile, lead, channel, audit)
+        subject = f"A website preview for {lead.business_name}"
     values = {
         "Your name": user.display_name,
+        "Your brand": user.brand_name or user.display_name,
         "Your number": f"+{user.whatsapp_number}" if user.whatsapp_number else "",
         "Business name": lead.business_name,
         "Area": lead.area,
         "Preview link": preview_url,
     }
     # One pass, so a business name that looks like a token is not expanded again.
-    return _TOKEN.sub(lambda match: values[match[1]], template)
+    return Message(subject=subject, body=_TOKEN.sub(lambda match: values[match[1]], template).strip())
 
 
 def missing_checks(lead: Lead) -> list[str]:
     checks = Checks.model_validate(lead.verification_checks).model_dump()
-    return [label for key, label in CHECK_LABELS.items() if not checks[key]]
+    skipped = set() if lead.phone else {"wa_verified"}
+    return [label for key, label in CHECK_LABELS.items() if not checks[key] and key not in skipped]
