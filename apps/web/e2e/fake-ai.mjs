@@ -1,0 +1,29 @@
+/**
+ * Stands in for the AI providers in the browser tests, so they need no real key.
+ * Start the API with AI_TEST_URL=http://127.0.0.1:8200. Production refuses that setting.
+ * The key decides what happens: "bad" is refused, and "busy" passes its test but is then over its limit.
+ */
+import { createServer } from "node:http";
+
+const MODELS = {
+  groq: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "whisper-large-v3"],
+  openai: ["gpt-5-nano", "gpt-5-mini", "gpt-5", "tts-1"],
+};
+const COPY = { headline: "Your chair is ready in Gbagada", subheadline: "Message us to book", about: "" };
+
+createServer(async (request, response) => {
+  const send = (status, body, headers = {}) => {
+    response.writeHead(status, { "Content-Type": "application/json", ...headers });
+    response.end(JSON.stringify(body));
+  };
+  const key = request.headers.authorization ?? "";
+  const [, provider, ...path] = request.url.split("/");
+  let body = "";
+  for await (const chunk of request) body += chunk;
+
+  if (path[0] === "models") return send(200, { data: (MODELS[provider] ?? []).map((id) => ({ id })) });
+  if (key.includes("bad")) return send(401, { error: { message: "Wrong key" } });
+  const isTest = !body.includes("Facts:");
+  if (key.includes("busy") && !isTest) return send(429, {}, { "Retry-After": "120" });
+  send(200, { choices: [{ message: { content: isTest ? "ok" : `Here you go: ${JSON.stringify(COPY)}` } }] });
+}).listen(8200, "127.0.0.1", () => console.log("Fake AI on 8200"));

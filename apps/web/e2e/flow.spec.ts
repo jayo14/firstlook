@@ -36,6 +36,7 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
 
   const visitor = await (await browser.newContext()).newPage();
   await test.step("a visitor sees a concept that search engines skip", async () => {
+    const counted = visitor.waitForResponse((response) => response.url().endsWith("/views"));
     await visitor.goto(url);
     await expect(visitor.getByRole("heading", { name: "Lunch in Yaba today" })).toBeVisible();
     await expect(visitor.getByText("Concept preview by Tobi")).toBeVisible();
@@ -43,6 +44,8 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
     await expect(visitor.getByRole("img", { name: "Tola's Kitchen in Yaba" })).toHaveJSProperty("complete", true);
     await visitor.getByRole("button", { name: "Today", exact: true }).click();
     await expect(visitor.getByText("People who search for you have no page to open.")).toBeVisible();
+    // This visit must be counted before the message goes out, or it would count as an answer to it.
+    await counted;
   });
 
   await test.step("send the message, undo, and send it again", async () => {
@@ -198,50 +201,85 @@ test("form errors are shown next to their fields", async ({ page }) => {
   await expect(page.getByLabel("Phone", { exact: true })).toHaveAttribute("aria-invalid", "true");
 });
 
-test("ai copy uses the person's key without our server seeing it", async ({ page }) => {
-  const key = "sk-e2e-secret-key-0000";
-  const leaks: string[] = [];
+test("ai keys are tested, kept private, and the next provider takes over", async ({ page }) => {
+  const key = "gsk_busy-e2e-secret-0000";
+  const seen: string[] = [];
   page.on("request", (request) => {
-    const seen = `${request.url()} ${request.postData() ?? ""} ${JSON.stringify(request.headers())}`;
-    if (new URL(request.url()).hostname === "localhost" && seen.includes(key)) leaks.push(request.url());
+    if (!request.url().startsWith("http")) return;
+    const { hostname, pathname } = new URL(request.url());
+    if (hostname !== "localhost") seen.push(`left the site: ${hostname}`);
+    const sent = `${request.url()} ${request.postData() ?? ""}`;
+    if (sent.includes(key) && pathname !== "/api/ai/providers") seen.push(`key sent to ${pathname}`);
   });
-  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
-  let headline = "Only ₦500 today";
-  await page.route("https://api.openai.com/**", (route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    if (route.request().url().endsWith("/models"))
-      return route.fulfill({ json: { data: [{ id: "gpt-test" }] }, headers: cors });
-    const content = JSON.stringify({ headline, subheadline: "Message us to book", about: "" });
-    return route.fulfill({ json: { choices: [{ message: { content } }] }, headers: cors });
+  page.on("response", async (response) => {
+    if ((await response.text().catch(() => "")).includes(key)) seen.push(`key returned by ${response.url()}`);
   });
 
   await signIn(page);
   await page.goto("/app/settings?tab=ai");
+  const connect = async (name: string, value: string) => {
+    await page.getByRole("button", { name: "Add a provider" }).click();
+    await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await page.getByLabel("Key", { exact: true }).fill(value);
+    await page.getByRole("button", { name: "Test and save" }).click();
+  };
+
+  await connect("Groq", "gsk_bad-key-e2e-1111");
+  await expect(page.getByText("Groq refused this key.")).toBeVisible();
   await page.getByLabel("Key", { exact: true }).fill(key);
-  await page.getByRole("button", { name: "Check key" }).click();
-  await page.getByLabel("Model").selectOption("gpt-test");
-  await page.getByRole("button", { name: "Save key" }).click();
+  await page.getByRole("button", { name: "Test and save" }).click();
+  await expect(page.getByRole("heading", { name: "Groq works" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Free", { exact: true })).toHaveCount(3);
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("Key ending in 0000")).toBeVisible();
+
+  await connect("OpenAI", "sk-good-key-e2e-2222");
+  await expect(page.getByText("It has no free models for this key")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Key ending in 2222")).toBeVisible();
+
+  await test.step("put openai first, then groq again, with the keyboard", async () => {
+    const names = page.getByRole("main").getByRole("heading", { level: 3 });
+    await expect(names).toHaveText(["Groq", "OpenAI"]);
+    for (const order of [
+      ["OpenAI", "Groq"],
+      ["Groq", "OpenAI"],
+    ]) {
+      await page.getByRole("button", { name: `Move ${order[0]}` }).focus();
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(150);
+      await page.keyboard.press("ArrowUp");
+      await page.waitForTimeout(300);
+      const saved = page.waitForResponse((response) => response.url().endsWith("/ai/providers/order"));
+      await page.keyboard.press("Space");
+      expect((await saved).status()).toBe(204);
+      await page.reload();
+      await expect(names).toHaveText(order);
+    }
+  });
 
   await addLead(page, { name: "Glow Room", area: "Gbagada", phone: "0803 000 0301" });
   await page.getByRole("link", { name: "2. Preview" }).click();
   await page.getByRole("button", { name: "Rewrite with AI" }).click();
-  await expect(page.getByText(/which is not in your details/)).toBeVisible();
-
-  headline = "Your chair is ready in Gbagada";
-  await page.getByRole("button", { name: "Rewrite with AI" }).click();
-  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue(headline);
+  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Your chair is ready in Gbagada");
+  await expect(page.getByText("Written by gpt-5-nano on OpenAI")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm 2 AI lines" })).toBeDisabled();
   await page.getByRole("button", { name: "Yes, keep it" }).first().click();
   await page.getByRole("button", { name: "Yes, keep it" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
-  expect(leaks).toEqual([]);
+
+  await page.goto("/app/settings?tab=ai");
+  await page.getByRole("button", { name: "More for OpenAI" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Key ending in 2222")).toBeHidden();
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(key);
+  expect(seen).toEqual([]);
 
   await page.goto("/app/settings?tab=account");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/");
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(key);
   await page.goto("/app");
   await expect(page).toHaveURL(/\/sign-in$/);
 });
