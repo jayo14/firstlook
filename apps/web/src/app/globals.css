@@ -102,7 +102,7 @@
 
 @keyframes widen {
   from {
-    clip-path: inset(0 7% round 2.75rem);
+    clip-path: inset(0 3% round 2.75rem);
   }
   to {
     clip-path: inset(0 0% round 2rem);
