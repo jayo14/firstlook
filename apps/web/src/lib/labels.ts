@@ -36,6 +36,10 @@ export function daysAgo(iso: string, now = Date.now()): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
+export function isPast(iso: string): boolean {
+  return new Date(iso).getTime() < Date.now();
+}
+
 export function formatCall(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
