@@ -1,4 +1,6 @@
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -6,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, not_found
+from app.core.errors import AppError, describe_problem, not_found
 from app.models import Lead, LeadStatus, Niche, Preview
 from app.schemas import ImportRow, ImportRowResult, LeadCreate, LeadUpdate
 
@@ -106,7 +108,7 @@ async def check_import(db: AsyncSession, user_id: uuid.UUID, rows: list[ImportRo
                 }
             )
         except ValidationError as exc:
-            errors = {str(item["loc"][0]): _row_message(str(item["loc"][0]), item["msg"]) for item in exc.errors()}
+            errors = {str(item["loc"][0]): _row_problem(item) for item in exc.errors()}
             results.append(ImportRowResult(index=index, errors=errors, lead=None))
             continue
         earlier = first_seen.setdefault(lead.phone, index)
@@ -120,12 +122,10 @@ async def check_import(db: AsyncSession, user_id: uuid.UUID, rows: list[ImportRo
     return results
 
 
-def _row_message(field: str, message: str) -> str:
-    if field == "niche":
+def _row_problem(error: Mapping[str, Any]) -> str:
+    if error["loc"][0] == "niche":
         return "Use event centre, cars and property, or salon and food."
-    if field in {"business_name", "area"} and "at least 1" in message:
-        return "This is empty."
-    return message.removeprefix("Value error, ")
+    return describe_problem(error)
 
 
 async def import_leads(db: AsyncSession, user_id: uuid.UUID, leads: list[LeadCreate]) -> int:

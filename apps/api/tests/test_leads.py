@@ -54,6 +54,18 @@ async def test_bad_leads_are_refused(ada: AsyncClient, changes: dict[str, object
     assert (await ada.post("/leads", json=lead_body(**changes))).status_code == 422
 
 
+async def test_problems_are_written_for_people(ada: AsyncClient) -> None:
+    body = lead_body(business_name=" ", area="x" * 61, niche="bakery", phone="12")
+    del body["phone"]
+    fields = (await ada.post("/leads", json=body)).json()["error"]["fields"]
+    assert fields == {
+        "business_name": "This cannot be empty.",
+        "area": "Use 60 characters or fewer.",
+        "niche": "Choose one of the options.",
+        "phone": "This is required.",
+    }
+
+
 async def test_one_lead_per_phone_for_each_user(ada: AsyncClient, ben: AsyncClient) -> None:
     await add_lead(ada)
     repeat = await ada.post("/leads", json=lead_body(phone="+2348030000014"))

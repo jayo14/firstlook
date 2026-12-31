@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -33,6 +34,26 @@ def not_found(what: str) -> AppError:
     return AppError(404, "not_found", f"{what} was not found.")
 
 
+def describe_problem(error: Mapping[str, Any]) -> str:
+    """Turn one Pydantic error into a sentence for the person who filled in the form."""
+    context = error.get("ctx") or {}
+    is_text = isinstance(error.get("input"), str)
+    match error["type"]:
+        case "value_error":
+            return str(error["msg"]).removeprefix("Value error, ")
+        case "missing":
+            return "This is required."
+        case "too_short" | "string_too_short":
+            return "This cannot be empty." if context.get("min_length") == 1 else "This is too short."
+        case "too_long" | "string_too_long":
+            unit = "characters" if is_text else "items"
+            return f"Use {context.get('max_length')} {unit} or fewer."
+        case "enum" | "literal_error":
+            return "Choose one of the options."
+        case _:
+            return "This is not valid."
+
+
 def _body(code: str, message: str, fields: Mapping[str, str] | None = None) -> dict[str, object]:
     return {"error": {"code": code, "message": message, "fields": dict(fields or {})}}
 
@@ -47,7 +68,7 @@ def register_error_handlers(app: FastAPI) -> None:
         fields: dict[str, str] = {}
         for error in exc.errors():
             path = ".".join(str(part) for part in error["loc"] if part not in {"body", "query", "path"})
-            fields.setdefault(path or "body", str(error["msg"]).removeprefix("Value error, "))
+            fields.setdefault(path or "body", describe_problem(error))
         return JSONResponse(_body("invalid", "Check the highlighted fields.", fields), status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
