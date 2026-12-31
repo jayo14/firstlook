@@ -68,9 +68,9 @@ async def unpublish(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> PreviewOut
 
 @router.post("/leads/{lead_id}/preview/live")
 async def mark_live(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> PreviewOut:
-    return service.to_out(await service.set_live(db, user.id, lead_id, live=True))
+    return service.to_out(await service.hand_over(db, user.id, lead_id, handed_over=True))
 
 
 @router.post("/leads/{lead_id}/preview/concept")
 async def return_to_concept(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> PreviewOut:
-    return service.to_out(await service.set_live(db, user.id, lead_id, live=False))
+    return service.to_out(await service.hand_over(db, user.id, lead_id, handed_over=False))

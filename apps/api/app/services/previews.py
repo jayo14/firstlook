@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
-from app.models import Lead, LeadStatus, Niche, Photo, PhotoStatus, Preview
+from app.models import EventKind, Lead, LeadStatus, Niche, Photo, PhotoStatus, Preview
 from app.schemas import PreviewContent, PreviewOut, PreviewSave
+from app.services.events import advance, is_paid, log
 from app.services.leads import get_lead
 
 _SLUG_ATTEMPTS = 5
@@ -35,6 +36,12 @@ def starter_content(lead: Lead) -> PreviewContent:
         case Niche.CAR_PROPERTY:
             headline, line = f"See it in {area} before you pay", "Ask what is available and book an inspection."
             about = f"{name} is in {area}. Send a message to ask about a listing or book an inspection."
+        case Niche.CLINIC_SPA:
+            headline, line = f"Care in {area}", "Ask a question or book a visit on WhatsApp."
+            about = f"{name} is in {area}. Send a message to book a visit."
+        case Niche.HOTEL_SHORTLET:
+            headline, line = f"Stay in {area}", "Send your dates and ask what is free."
+            about = f"{name} is in {area}. Send your dates to ask about a room."
         case Niche.SALON_FOOD:
             headline, line = f"Your spot in {area}", "Send a message on WhatsApp to order or book."
             about = f"{name} is in {area}. Send a message to order or book a time."
@@ -152,8 +159,8 @@ async def publish(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID) -> P
     preview.published_content = _snapshot(preview)
     preview.is_published = True
     preview.published_at = await db.scalar(select(func.now()))
-    if lead.status == LeadStatus.NEW:
-        lead.status = LeadStatus.DEMO_READY.value
+    log(db, lead, EventKind.PREVIEW_PUBLISHED)
+    advance(db, lead, LeadStatus.PREVIEW_READY)
     await db.commit()
     return preview
 
@@ -167,18 +174,16 @@ async def unpublish(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID) ->
     return preview
 
 
-async def set_live(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, *, live: bool) -> Preview:
+async def hand_over(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, *, handed_over: bool) -> Preview:
+    """Take the concept label off once the client has paid, or put it back."""
     lead = await get_lead(db, user_id, lead_id, lock=True)
     preview = await get_preview(db, user_id, lead_id, lock=True)
-    if live:
-        if lead.status not in {LeadStatus.DEPOSIT_PAID, LeadStatus.LIVE}:
-            raise AppError(409, "no_deposit", "Set the lead to Deposit paid before you mark the site as live.")
+    if handed_over and preview.is_concept:
+        if not is_paid(lead.status):
+            raise AppError(409, "no_deposit", "Set the lead to Deposit paid before you take the concept label off.")
         if not preview.is_published:
-            raise AppError(409, "not_published", "Publish the preview before you mark it as live.")
-        preview.is_concept, lead.status = False, LeadStatus.LIVE.value
-    else:
-        preview.is_concept = True
-        if lead.status == LeadStatus.LIVE:
-            lead.status = LeadStatus.DEPOSIT_PAID.value
+            raise AppError(409, "not_published", "Publish the preview before you hand it over.")
+        log(db, lead, EventKind.HANDED_OVER)
+    preview.is_concept = not handed_over
     await db.commit()
     return preview
