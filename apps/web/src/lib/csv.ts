@@ -15,6 +15,8 @@ const OTHER_NAMES: Record<string, ImportColumn> = {
   phone_number: "phone",
   whatsapp: "phone",
   mobile: "phone",
+  email_address: "email",
+  mail: "email",
   instagram: "instagram_url",
   instagram_handle: "instagram_url",
   website: "existing_url",
@@ -39,7 +41,7 @@ export async function readCsv(file: File): Promise<ImportRow[]> {
     skipEmptyLines: "greedy",
     transformHeader: toColumn,
   });
-  const missing = (["business_name", "niche", "area", "phone"] as const).filter((name) => !meta.fields?.includes(name));
+  const missing = (["business_name", "niche", "area"] as const).filter((name) => !meta.fields?.includes(name));
   if (missing.length > 0) throw new Error(`These columns are missing: ${missing.join(", ")}.`);
   if (data.length === 0) throw new Error("This file has no rows under its header.");
   if (data.length > MAX_ROWS)

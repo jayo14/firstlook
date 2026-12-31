@@ -55,3 +55,7 @@ export function errorMessage(error: unknown): string {
 export function photoUrl(id: string, width: 640 | 1600): string {
   return `/api/media/${id}/${width}.webp`;
 }
+
+export function logoUrl(id: string): string {
+  return `/api/media/logos/${id}.png`;
+}

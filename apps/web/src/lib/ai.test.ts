@@ -18,6 +18,8 @@ const content: PreviewContent = {
   map_url: null,
   accent: "rust",
   photo_ids: [],
+  show_before: true,
+  audit: null,
   unreviewed: [],
 };
 const facts = collectFacts({ business_name: "Royal Hall", niche: "event_centre", area: "Ikorodu" }, content);

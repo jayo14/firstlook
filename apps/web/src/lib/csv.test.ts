@@ -16,6 +16,7 @@ describe("readCsv", () => {
         niche: "cars",
         area: "Ikeja",
         phone: "0803",
+        email: "",
         instagram_url: "",
         existing_url: "",
         notes: 'a "b"',
@@ -24,7 +25,7 @@ describe("readCsv", () => {
   });
 
   it.each([
-    ["a missing column", "business_name,area\nA,B", /niche, phone/],
+    ["a missing column", "business_name,area\nA,B", /niche/],
     ["no rows", HEADER, /no rows/],
     ["too many rows", `${HEADER}\n${"A,food,B,1\n".repeat(MAX_ROWS + 1)}`, /501 rows/],
   ])("refuses %s", async (_, text, message) => {
