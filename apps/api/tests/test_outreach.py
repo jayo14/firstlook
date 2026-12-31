@@ -96,6 +96,18 @@ async def test_opening_the_page_moves_the_lead_and_makes_one_notice(ada: AsyncCl
     assert (await ada.get("/notices")).json()["unread"] == 0
 
 
+async def test_a_view_just_before_the_message_does_not_hide_the_next_one(
+    ada: AsyncClient, anonymous: AsyncClient
+) -> None:
+    lead_id = (await add_lead(ada))["id"]
+    slug = str((await publish_preview(ada, lead_id))["slug"])
+    assert await view(anonymous, slug) == 204
+    await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "first", "channel": "whatsapp"})
+    assert (await ada.get(f"/leads/{lead_id}")).json()["status"] == "CONTACTED"
+    assert await view(anonymous, slug) == 204
+    assert (await ada.get(f"/leads/{lead_id}")).json()["status"] == "PREVIEW_VIEWED"
+
+
 async def test_views_of_missing_or_offline_pages_are_refused(ada: AsyncClient, anonymous: AsyncClient) -> None:
     assert await view(anonymous, "no-such-page") == 404
     lead_id = (await add_lead(ada))["id"]

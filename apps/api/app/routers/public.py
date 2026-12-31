@@ -101,7 +101,9 @@ async def report_view(slug: Slug, data: ViewReport, request: Request, db: Db) ->
         # xmax is zero only on a row this statement inserted.
         .returning(literal_column("xmax = 0"))
     )
-    if is_new and (previous is None or previous < datetime.now(UTC) - _SAME_VISIT):
+    # Someone may check the page just before the message goes out. That must not hide the business opening it.
+    since = max(datetime.now(UTC) - _SAME_VISIT, lead.last_pitched_at or datetime.min.replace(tzinfo=UTC))
+    if is_new and (previous is None or previous < since):
         log(db, lead, EventKind.PREVIEW_VIEWED)
         if lead.status == LeadStatus.CONTACTED:
             advance(db, lead, LeadStatus.PREVIEW_VIEWED)
