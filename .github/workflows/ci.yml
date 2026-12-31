@@ -14,6 +14,12 @@ jobs:
     defaults:
       run:
         working-directory: apps/api
+    strategy:
+      matrix:
+        # Hosts give out both kinds of login. Row-level security has to hold with either.
+        login: ["firstlook:firstlook", "postgres:postgres"]
+    env:
+      TEST_DATABASE_URL: postgresql://${{ matrix.login }}@127.0.0.1:5432/firstlook_test
     services:
       postgres:
         image: postgres:16
@@ -31,7 +37,7 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff format --check . && uv run ruff check .
       - run: uv run mypy
-      - name: Create a database user without superuser rights
+      - name: Create the test database
         run: |
           psql -h localhost -U postgres -c "create role firstlook login password 'firstlook' nosuperuser nobypassrls"
           psql -h localhost -U postgres -c "create database firstlook_test owner firstlook"
@@ -40,6 +46,36 @@ jobs:
       - run: uv run pytest
       # GHSA-rr9w-vmjp-9cg9 needs ImageMath and a TIFF file. This app uses neither. Remove once Pillow has a fix.
       - run: uv run pip-audit --ignore-vuln CVE-2026-137940
+
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8
+        ports: ["6379:6379"]
+    env:
+      RUN: >-
+        docker run --rm --network host
+        -e DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        -e REDIS_URL=redis://127.0.0.1:6379/0
+        -v media:/data
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t firstlook-api apps/api
+      - run: $RUN firstlook-api alembic upgrade head
+      - name: Start it and wait until it is ready
+        run: |
+          $RUN --name api -d firstlook-api
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:8000/health/ready && exit 0; sleep 1; done
+          docker logs api && exit 1
+      - name: Check that nothing runs as root
+        run: test -z "$(docker top api -eo user,args | grep -E 'uvicorn|celery' | grep '^root')"
 
   web:
     runs-on: ubuntu-latest
