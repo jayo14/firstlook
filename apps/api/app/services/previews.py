@@ -1,0 +1,184 @@
+import re
+import secrets
+import unicodedata
+import uuid
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.errors import AppError, not_found
+from app.models import Lead, LeadStatus, Niche, Photo, PhotoStatus, Preview
+from app.schemas import PreviewContent, PreviewOut, PreviewSave
+from app.services.leads import get_lead
+
+_SLUG_ATTEMPTS = 5
+
+
+def preview_url(slug: str) -> str:
+    return f"{get_settings().web_origin}/p/{slug}"
+
+
+def make_slug(name: str, area: str) -> str:
+    plain = unicodedata.normalize("NFKD", f"{name} {area}").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-") or "preview"
+
+
+def starter_content(lead: Lead) -> PreviewContent:
+    """First words for a new preview. They only repeat what the lead already says."""
+    name, area = lead.business_name, lead.area
+    match Niche(lead.niche):
+        case Niche.EVENT_CENTRE:
+            headline, line = f"Plan your next event in {area}", "Send your date on WhatsApp and ask if it is free."
+            about = f"{name} is an event centre in {area}. Send a message to arrange a visit."
+        case Niche.CAR_PROPERTY:
+            headline, line = f"See it in {area} before you pay", "Ask what is available and book an inspection."
+            about = f"{name} is in {area}. Send a message to ask about a listing or book an inspection."
+        case Niche.SALON_FOOD:
+            headline, line = f"Your spot in {area}", "Send a message on WhatsApp to order or book."
+            about = f"{name} is in {area}. Send a message to order or book a time."
+    return PreviewContent(headline=headline[:90], subheadline=line, about=about)
+
+
+def to_out(preview: Preview) -> PreviewOut:
+    return PreviewOut(
+        id=preview.id,
+        lead_id=preview.lead_id,
+        slug=preview.slug,
+        url=preview_url(preview.slug),
+        template_key=Niche(preview.template_key),
+        content=PreviewContent.model_validate(preview.content),
+        is_concept=preview.is_concept,
+        is_published=preview.is_published,
+        has_unpublished_changes=has_unpublished_changes(preview),
+        version=preview.version,
+        published_at=preview.published_at,
+    )
+
+
+def _snapshot(preview: Preview) -> dict[str, object]:
+    return {"template_key": preview.template_key, "content": preview.content}
+
+
+def has_unpublished_changes(preview: Preview) -> bool:
+    return preview.is_published and preview.published_content != _snapshot(preview)
+
+
+async def get_preview(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, *, lock: bool = False) -> Preview:
+    query = select(Preview).where(Preview.lead_id == lead_id, Preview.user_id == user_id)
+    preview = await db.scalar(query.with_for_update() if lock else query)
+    if preview is None:
+        raise not_found("A preview for this lead")
+    return preview
+
+
+async def start_preview(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID) -> Preview:
+    """Create the lead's preview, or return the one it already has."""
+    lead = await get_lead(db, user_id, lead_id, lock=True)
+    existing = await db.scalar(select(Preview).where(Preview.lead_id == lead.id))
+    if existing is not None:
+        return existing
+
+    content = starter_content(lead)
+    content.photo_ids = list(
+        await db.scalars(
+            select(Photo.id)
+            .where(Photo.lead_id == lead.id, Photo.status == PhotoStatus.READY)
+            .order_by(Photo.created_at)
+            .limit(8)
+        )
+    )
+    base = make_slug(lead.business_name, lead.area)
+    for attempt in range(_SLUG_ATTEMPTS):
+        # The slug is unique across all users, and other users' rows are hidden here,
+        # so the constraint is the only reliable check.
+        preview = Preview(
+            lead_id=lead.id,
+            user_id=user_id,
+            slug=base if attempt == 0 else f"{base}-{secrets.token_hex(3)}",
+            template_key=lead.niche,
+            content=content.model_dump(mode="json"),
+        )
+        try:
+            async with db.begin_nested():
+                db.add(preview)
+        except IntegrityError:
+            continue
+        await db.commit()
+        await db.refresh(preview)
+        return preview
+    raise AppError(503, "slug_unavailable", "Could not make a link for this preview. Try again.")
+
+
+async def save_draft(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, data: PreviewSave) -> Preview:
+    preview = await get_preview(db, user_id, lead_id, lock=True)
+    if preview.version != data.version:
+        raise AppError(409, "stale", "This preview was changed somewhere else. Reload to see the latest version.")
+    await _check_photos(db, user_id, lead_id, data.content.photo_ids)
+    preview.template_key = data.template_key.value
+    preview.content = data.content.model_dump(mode="json")
+    preview.version += 1
+    await db.commit()
+    return preview
+
+
+async def _check_photos(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, photo_ids: list[uuid.UUID]) -> None:
+    if len(set(photo_ids)) != len(photo_ids):
+        raise AppError(422, "invalid", "The same photo is listed twice.", fields={"content.photo_ids": "Duplicate"})
+    if not photo_ids:
+        return
+    ready = await db.scalar(
+        select(func.count()).where(
+            Photo.id.in_(photo_ids),
+            Photo.lead_id == lead_id,
+            Photo.user_id == user_id,
+            Photo.status == PhotoStatus.READY,
+        )
+    )
+    if ready != len(photo_ids):
+        raise AppError(422, "photo_not_ready", "A chosen photo is still being prepared or was removed.")
+
+
+async def publish(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID) -> Preview:
+    lead = await get_lead(db, user_id, lead_id, lock=True)
+    preview = await get_preview(db, user_id, lead_id, lock=True)
+    content = PreviewContent.model_validate(preview.content)
+    if lead.status == LeadStatus.ARCHIVED:
+        raise AppError(409, "archived", "This lead is archived. Change its status before you publish.")
+    if content.unreviewed:
+        raise AppError(409, "unreviewed", "Confirm the lines written by AI before you publish.")
+    await _check_photos(db, user_id, lead_id, content.photo_ids)
+    preview.published_content = _snapshot(preview)
+    preview.is_published = True
+    preview.published_at = await db.scalar(select(func.now()))
+    if lead.status == LeadStatus.NEW:
+        lead.status = LeadStatus.DEMO_READY.value
+    await db.commit()
+    return preview
+
+
+async def unpublish(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID) -> Preview:
+    preview = await get_preview(db, user_id, lead_id, lock=True)
+    if not preview.is_concept:
+        raise AppError(409, "live_site", "This site is live. Return it to a concept before you take it offline.")
+    preview.is_published = False
+    await db.commit()
+    return preview
+
+
+async def set_live(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID, *, live: bool) -> Preview:
+    lead = await get_lead(db, user_id, lead_id, lock=True)
+    preview = await get_preview(db, user_id, lead_id, lock=True)
+    if live:
+        if lead.status not in {LeadStatus.DEPOSIT_PAID, LeadStatus.LIVE}:
+            raise AppError(409, "no_deposit", "Set the lead to Deposit paid before you mark the site as live.")
+        if not preview.is_published:
+            raise AppError(409, "not_published", "Publish the preview before you mark it as live.")
+        preview.is_concept, lead.status = False, LeadStatus.LIVE.value
+    else:
+        preview.is_concept = True
+        if lead.status == LeadStatus.LIVE:
+            lead.status = LeadStatus.DEPOSIT_PAID.value
+    await db.commit()
+    return preview
