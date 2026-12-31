@@ -71,9 +71,11 @@ jobs:
       - run: $RUN firstlook-api alembic upgrade head
       - name: Start it and wait until it is ready
         run: |
-          $RUN --name api -d firstlook-api
+          # Kept after it stops, so its log can still be read.
+          ${RUN/--rm/} --name api -d firstlook-api
           for _ in $(seq 30); do curl -sf http://127.0.0.1:8000/health/ready && exit 0; sleep 1; done
-          docker logs api && exit 1
+          docker logs api
+          exit 1
       - name: Check that the lead finder's extension loads without a download
         run: >-
           docker run --rm --network none --user firstlook firstlook-api python -c
