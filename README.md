@@ -49,9 +49,11 @@ cd apps/web && pnpm lint && pnpm typecheck && pnpm test
 `pytest` empties the `firstlook_test` database and Redis database 9. Set `TEST_DATABASE_URL` and `TEST_REDIS_URL` to use
 others.
 
-The browser tests need the whole stack running and the worker's log in a file:
+The browser tests need the whole stack running and the worker's log in a file. Start the API with
+`AI_TEST_URL=http://127.0.0.1:8200` first, so that they use a stand-in for the AI providers:
 
 ```sh
+cd apps/web && node e2e/fake-ai.mjs
 cd apps/web && E2E_MAIL_LOG=/path/to/worker.log pnpm test:e2e
 ```
 
@@ -66,9 +68,11 @@ See [docs/deploy.md](docs/deploy.md) for Pxxl and Vercel, step by step.
 - **Sessions.** Sign-in links work once and last 15 minutes. Only hashes of links and sessions are stored. The session cookie
   is `HttpOnly`, and changes are accepted only from `WEB_ORIGIN`.
 - **Separate accounts.** Every query filters by user. PostgreSQL row-level security enforces the same rule underneath.
-- **AI keys.** The browser calls OpenAI, Gemini or OpenRouter directly. The key is kept in that browser and is never sent to
-  this API.
+- **AI keys.** Each key is encrypted with AES-256-GCM and tied to one account and provider. The master key stays in the
+  server's settings, outside the database. Keys are never returned, logged or queued, and go only to fixed provider addresses.
 - **No invented facts.** AI copy with a number, price or claim that is not in the lead's details is refused. The rest must be
   confirmed line by line before the API will publish it.
 - **Concept pages.** They carry `noindex` until the deposit is paid and the site is marked as live.
 - **Photos.** Files are decoded and re-encoded, which removes location data. Only JPG, PNG and WebP are read.
+
+Provider logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT) and from Token Harbor.

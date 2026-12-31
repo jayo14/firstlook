@@ -57,6 +57,7 @@ Add these variables. For the two databases, type `${{` in the value field and pi
 | `REDIS_URL` | reference to Redis |
 | `WEB_ORIGIN` | `https://firstlook.app` |
 | `PROXY_SECRET` | the shared secret |
+| `KEY_ENCRYPTION_KEYS` | the output of `echo "1:$(openssl rand -base64 32)"` |
 | `EMAIL_BACKEND` | `resend` |
 | `RESEND_API_KEY` | your Resend key |
 | `EMAIL_FROM` | `FirstLook <login@firstlook.app>` |
@@ -68,6 +69,7 @@ businesses it finds, to see whether they load:
 
 - `stac.overturemaps.org` and `overturemaps-us-west-2.s3.us-west-2.amazonaws.com` for the businesses
 - `nominatim.openstreetmap.org` for area names
+- the AI providers listed in `apps/api/app/services/ai/registry.py`
 
 If a production setting is missing or unsafe, the API stops at startup and names it in the deploy log.
 
@@ -107,4 +109,8 @@ Deploy, then add your domain. `SITE_URL` here and `WEB_ORIGIN` on Pxxl must be t
   needs the Pro plan. Cloudflare R2 works too.
 - **PostgreSQL superuser logins** skip row-level security. The migrations create a limited role and the API switches to it, so
   either kind of login is safe.
+- **Keep a copy of `KEY_ENCRYPTION_KEYS`** in a password manager, away from the database backups. Without it, saved AI keys
+  cannot be opened and everyone has to add theirs again.
+- **To change `KEY_ENCRYPTION_KEYS`**, put the new one beside the old one, as in `2:<new>,1:<old>`. Each saved key moves to
+  the new one the next time it is used, so keep the old one for as long as people may come back.
 - **To change the shared secret**, update both sides, redeploy both, and expect errors between the two deploys.
