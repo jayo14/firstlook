@@ -6,4 +6,8 @@ export function serverEnv(): { apiUrl: string; proxySecret: string } {
   return { apiUrl, proxySecret };
 }
 
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+// Vercel sets the second one. It is the project's own production address, without https://.
+const vercelAddress = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
+/** The public address of this site. Used on the server only, for links in page metadata. */
+export const siteUrl = process.env.SITE_URL ?? (vercelAddress ? `https://${vercelAddress}` : "http://localhost:3000");

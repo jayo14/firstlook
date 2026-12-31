@@ -12,7 +12,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   use: {
     ...devices["Desktop Chrome"],
-    baseURL: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+    baseURL: process.env.SITE_URL ?? "http://localhost:3000",
     channel: process.env.E2E_BROWSER_CHANNEL,
     trace: "retain-on-failure",
   },
