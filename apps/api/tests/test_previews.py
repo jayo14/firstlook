@@ -65,10 +65,29 @@ async def test_stale_edits_are_refused(ada: AsyncClient) -> None:
     assert sorted(response.status_code for response in codes) == [200, 409]
 
 
-@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", 'https://a.com/"onload="x'])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "javascript:alert(1)",
+        "data:text/html,x",
+        'https://www.google.com/"onload="x',
+        "https://evil.example/maps",
+        "https://google.com.evil.example/maps",
+        "https://google.com@evil.example/maps",
+        "http://www.google.com/maps",
+    ],
+)
 async def test_unsafe_map_links_are_refused(ada: AsyncClient, url: str) -> None:
     preview = (await ada.post(f"/leads/{(await add_lead(ada))['id']}/preview")).json()
     assert (await save(ada, preview, map_url=url)).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "url", ["https://maps.app.goo.gl/abc", "www.google.com.ng/maps/place/x", "https://maps.google.com/?q=1,2"]
+)
+async def test_map_links_are_accepted(ada: AsyncClient, url: str) -> None:
+    preview = (await ada.post(f"/leads/{(await add_lead(ada))['id']}/preview")).json()
+    assert (await save(ada, preview, map_url=url)).status_code == 200
 
 
 async def test_same_name_in_two_accounts_gets_two_links(ada: AsyncClient, ben: AsyncClient) -> None:

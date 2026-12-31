@@ -54,6 +54,20 @@ def web_url(value: str) -> str:
     return candidate
 
 
+_MAP_SITES = re.compile(
+    r"(maps\.app\.goo\.gl|(www\.|maps\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})|maps\.apple(\.com)?|(www\.)?openstreetmap\.org)"
+)
+
+
+def map_link(value: str) -> str:
+    """Accept only known map sites, so a public page cannot send visitors anywhere else."""
+    url = web_url(value)
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.port or parts.username or not _MAP_SITES.fullmatch(parts.hostname or ""):
+        raise ValueError("Paste a share link from Google Maps, Apple Maps or OpenStreetMap.")
+    return url
+
+
 def instagram_handle(value: str) -> str:
     handle = value.strip()
     if "instagram.com" in handle:
@@ -82,6 +96,9 @@ Notes = _text(4000)
 Phone = Annotated[str, StringConstraints(max_length=40), AfterValidator(normalise_phone)]
 OptionalUrl = Annotated[
     Annotated[str, StringConstraints(max_length=500), AfterValidator(web_url)] | None, BeforeValidator(_blank_to_none)
+]
+OptionalMapLink = Annotated[
+    Annotated[str, StringConstraints(max_length=500), AfterValidator(map_link)] | None, BeforeValidator(_blank_to_none)
 ]
 OptionalHandle = Annotated[
     Annotated[str, StringConstraints(max_length=200), AfterValidator(instagram_handle)] | None,
@@ -265,7 +282,7 @@ class PreviewContent(Input):
     capacity: _line(40) = ""  # type: ignore[valid-type]
     hours: _line(120) = ""  # type: ignore[valid-type]
     address: _line(160) = ""  # type: ignore[valid-type]
-    map_url: OptionalUrl = None
+    map_url: OptionalMapLink = None
     accent: Accent = "rust"
     photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=8)
     # Lines written by AI that the person has not confirmed yet.
