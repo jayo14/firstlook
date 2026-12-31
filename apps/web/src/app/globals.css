@@ -1,0 +1,125 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --radius: 0.875rem;
+  /* Stone ground, dark ink, and rust for the one action that matters on a screen. */
+  --background: #f4f2ef;
+  --foreground: #221e1b;
+  --card: #fbfaf8;
+  --card-foreground: #221e1b;
+  --popover: #fbfaf8;
+  --popover-foreground: #221e1b;
+  --primary: #97401f;
+  --primary-foreground: #fffaf6;
+  --secondary: #e8e4de;
+  --secondary-foreground: #221e1b;
+  --muted: #ebe7e2;
+  --muted-foreground: #665e56;
+  --accent: #e8e4de;
+  --accent-foreground: #221e1b;
+  --destructive: #a3271b;
+  --border: #dcd6ce;
+  --input: #a59d93;
+  --ring: #97401f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+  /* The packaged face covers glyphs outside the preloaded file, such as the naira sign. */
+  --font-sans: var(--font-host), "Host Grotesk Variable", system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-round: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-float: 0 1px 2px rgb(34 30 27 / 0.05), 0 24px 60px -20px rgb(34 30 27 / 0.28);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply scroll-smooth;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/*
+ * Scroll-driven motion for the landing page. Everything is complete without it:
+ * browsers without scroll timelines, and people who ask for less motion, get the end state.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scroll-widen {
+      animation: widen linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+    .scroll-darken > span {
+      animation: darken linear both;
+      animation-timeline: view();
+      animation-range: cover 22% cover 40%;
+    }
+    .scroll-drift {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@keyframes widen {
+  from {
+    clip-path: inset(0 7% round 2.75rem);
+  }
+  to {
+    clip-path: inset(0 0% round 2rem);
+  }
+}
+
+@keyframes darken {
+  from {
+    color: #bdb5ab;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateY(2.5rem);
+  }
+  to {
+    transform: translateY(-2.5rem);
+  }
+}
