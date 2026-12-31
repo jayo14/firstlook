@@ -126,7 +126,7 @@ export default function LandingPage() {
           className="mx-auto flex max-w-[88rem] scroll-mt-16 flex-col gap-10 px-5 py-24 sm:px-10 sm:py-36"
         >
           <h2 className="max-w-[16ch] text-[clamp(2.75rem,5.6vw,5.25rem)] leading-[0.98] font-medium tracking-[-0.05em] text-balance">
-            Three templates, made for a phone
+            Templates made for a phone
           </h2>
           <Templates />
         </section>

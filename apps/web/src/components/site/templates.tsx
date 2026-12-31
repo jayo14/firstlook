@@ -2,12 +2,13 @@
 
 import { PhoneFrame } from "@/components/preview/phone-frame";
 import { PreviewPage } from "@/components/preview/preview-page";
-import { EXAMPLES } from "@/components/site/examples";
+import { EXAMPLES, type ExampleNiche } from "@/components/site/examples";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NICHE_LABELS } from "@/lib/labels";
-import { NICHES, type Niche } from "@/lib/types";
 
-const DETAILS: Record<Niche, { text: string; parts: string[] }> = {
+const SHOWN: ExampleNiche[] = ["event_centre", "car_property", "salon_food"];
+
+const DETAILS: Record<ExampleNiche, { text: string; parts: string[] }> = {
   event_centre: {
     text: "For halls and venues. The photo does the selling, and the button asks about a date.",
     parts: ["Capacity and what the venue has", "Photo gallery", "Address and map link"],
@@ -26,7 +27,7 @@ export function Templates() {
   return (
     <Tabs defaultValue="event_centre" className="gap-8">
       <TabsList className="h-12! w-full [scrollbar-width:none] justify-start gap-1 overflow-x-auto rounded-full bg-transparent p-0 sm:w-fit">
-        {NICHES.map((niche) => (
+        {SHOWN.map((niche) => (
           <TabsTrigger
             key={niche}
             value={niche}
@@ -36,7 +37,7 @@ export function Templates() {
           </TabsTrigger>
         ))}
       </TabsList>
-      {NICHES.map((niche) => (
+      {SHOWN.map((niche) => (
         <TabsContent key={niche} value={niche} className="animate-in duration-500 fade-in">
           <div className="grid items-end gap-12 overflow-hidden rounded-[2rem] bg-card px-6 pt-12 sm:px-14 lg:grid-cols-2 lg:gap-20 lg:pt-16">
             <div className="flex min-w-0 flex-col gap-8 lg:self-center lg:pb-16">

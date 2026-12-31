@@ -4,7 +4,12 @@ const QUESTIONS = [
   {
     question: "Does FirstLook message businesses for me?",
     answer:
-      "No. It opens WhatsApp with the message written, and you press send. There is no bulk sending and no bot, so your number is not put at risk by one.",
+      "No. It opens WhatsApp, Instagram or your email with the message written, and you press send. There is no bulk sending and no bot, so your number is not put at risk by one.",
+  },
+  {
+    question: "Where do the businesses come from?",
+    answer:
+      "From Overture Maps, an open dataset that companies like Meta and Microsoft contribute to. Listings can be out of date, so FirstLook asks you to check four facts before you write to anyone.",
   },
   {
     question: "Do I have to pay for AI?",
@@ -14,7 +19,7 @@ const QUESTIONS = [
   {
     question: "Will a preview show up on Google?",
     answer:
-      "Not while it is a concept. The page asks search engines not to list it. That changes only when the business has paid its deposit and you mark the site as live.",
+      "Not while it is a concept. The page asks search engines not to list it. That changes only when the business has paid its deposit and you hand the site over.",
   },
   {
     question: "What if I do not know a detail?",

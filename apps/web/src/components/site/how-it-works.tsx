@@ -6,30 +6,27 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { CHECKS } from "@/lib/labels";
 
-function Row({ name, area, typed, saved }: { name: string; area: string; typed: string; saved: string }) {
+function Row({ name, area, note }: { name: string; area: string; note: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-2xl bg-card p-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl bg-card p-4">
       <p>
         <span className="block font-medium">{name}</span>
         <span className="text-sm text-muted-foreground">{area}</span>
       </p>
-      <p className="text-sm tabular-nums sm:text-right">
-        <span className="block text-muted-foreground line-through">{typed}</span>
-        <span className="font-medium">{saved}</span>
-      </p>
+      <p className="rounded-full bg-[#f3e1d7] px-3 py-1 text-sm font-medium text-[#74300f]">{note}</p>
     </div>
   );
 }
 
 const STEPS: { title: string; text: string; panel: ReactNode }[] = [
   {
-    title: "Add the business",
-    text: "Type one in, or upload a CSV of all of them. Phone numbers are changed to the format WhatsApp needs, and duplicates are caught before they are saved.",
+    title: "Find the business",
+    text: "Pick a kind of business and an area. See who has no website or a broken one, and how to reach them. You can also add your own, or upload a CSV.",
     panel: (
       <div className="flex w-full flex-col gap-2.5">
-        <Row name="Tola's Kitchen" area="Yaba" typed="0803 000 0000" saved="2348030000000" />
-        <Row name="Adeola Hall" area="Ikorodu" typed="+234 803-000-0001" saved="2348030000001" />
-        <Row name="Mainland Autos" area="Ikeja" typed="0803.000.0002" saved="2348030000002" />
+        <Row name="Tola's Kitchen" area="Yaba" note="No website" />
+        <Row name="Adeola Hall" area="Ikorodu" note="Social page only" />
+        <Row name="Mainland Autos" area="Ikeja" note="Website does not load" />
       </div>
     ),
   },
@@ -72,7 +69,7 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
   },
   {
     title: "Send it yourself",
-    text: "WhatsApp opens with the message written and the link inside. You read it and press send. FirstLook never sends anything for you.",
+    text: "WhatsApp, Instagram or email opens with the message ready. You read it and press send. FirstLook tells you when they open the preview, and when to follow up.",
     panel: (
       <div className="flex w-full flex-col gap-3">
         <div className="rounded-3xl rounded-bl-md bg-card p-5 leading-relaxed">

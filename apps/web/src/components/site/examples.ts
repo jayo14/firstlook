@@ -14,7 +14,9 @@ function photo(image: StaticImageData): PreviewPhoto {
 
 const blank = { capacity: "", hours: "", address: "", map_url: null, items: [], features: [] };
 
-export const EXAMPLES: Record<Niche, PreviewPageProps> = {
+export type ExampleNiche = Extract<Niche, "event_centre" | "car_property" | "salon_food">;
+
+export const EXAMPLES: Record<ExampleNiche, PreviewPageProps> = {
   salon_food: {
     template: "salon_food",
     businessName: "Tola's Kitchen",
