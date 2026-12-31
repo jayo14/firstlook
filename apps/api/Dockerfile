@@ -8,6 +8,9 @@ FROM python:3.13-slim-trixie
 WORKDIR /srv
 RUN useradd --system --user-group --uid 10001 --home-dir /srv firstlook
 COPY --from=build /srv/.venv ./.venv
+# The lead finder reads remote files with this DuckDB extension. Fetch it now, so running needs no write access.
+ENV DUCKDB_EXTENSION_DIR=/srv/duckdb
+RUN mkdir duckdb && .venv/bin/python -c "import duckdb; duckdb.connect(config={'extension_directory': '/srv/duckdb'}).execute('install httpfs; load httpfs')"
 COPY alembic.ini start.sh ./
 COPY migrations ./migrations
 COPY app ./app
