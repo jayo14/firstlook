@@ -1,66 +1,42 @@
 # Continue here
 
-Handoff written 2026-12-31, partway through the upgraded FirstLook build. The roadmap and decisions are in `docs/plan.md`.
-
-## What was asked for
-
-- Build the upgraded spec, with planning left to the assistant: lead finder, 6-step onboarding, preview with a before/after toggle, review check and view tracking, messages by WhatsApp/Instagram/email with follow-ups on day 3 and 7, objection playbook, deal pipeline (list and board), payment requests with PDF, and client handover. Static HTML export, white-label domains and credit packs are for V2.
-- Use a shadcn dashboard template for the workspace. Keep the current look, but make it cleaner and able to grow.
-- Use the current SVG logo everywhere as the brand.
-- Keep the landing page design: "the landing page is perfect".
-- Clean code: no mock or demo logic, no security holes. shadcn strictly.
-- Commit after each feature, with short one-line messages, as `jayo14`, with no Claude attribution.
-- The local test app and its data get deleted when the user says testing is done. They have not said so yet.
+Updated 2026-12-31. The upgraded FirstLook build is finished and committed. The roadmap and decisions are in `docs/plan.md`.
 
 ## State
 
-**API (`apps/api`): built and committed**, up to migration `0003`. One small change is uncommitted: the public preview response now includes `email` and `instagram_handle` (`schemas.py`, `routers/public.py`). It has no test of its own yet.
+All six steps of the last handoff are done, except moving the old test app: its database was in a temporary folder that was cleared, so there was nothing left to move.
 
-**Web (`apps/web`): all pages are written, and NOTHING from this phase is committed.** About 90 changed paths. Do not discard the working tree.
-
-- Workspace: sidebar, header, command menu, notices, home, find leads, leads list and board, import, follow-ups, previews, payments, playbook, tabbed settings.
-- Lead tabs: Check, Preview, Message, Deal.
-- Public preview: `concept-view.tsx`, `view-tracker.tsx`, plus clinic/spa and hotel/shortlet templates.
-- Onboarding: `components/app/onboarding.tsx` at `/setup`.
-- Brand: `icon.svg`, favicon, apple icon, social image, manifest, `public/icon-*.png`.
-- Landing: finder step, "Templates made for a phone", and a question about where the businesses come from.
-
-## Checks
-
-| Check | Result on the current code |
+| Check | Result |
 | --- | --- |
-| Web types and eslint | clean |
-| Web unit tests | 26 passed, before the last two small lint fixes |
+| API tests, plain and superuser login | 128 passed on each |
 | API ruff and mypy | clean |
-| API tests | 125 passed before the small uncommitted change; the re-run was interrupted |
-| Production build, e2e, any look at the new screens | **not done** |
+| Web types, eslint, format, unit tests | clean, 26 passed |
+| Production build | works |
+| Browser tests | 7 passed, including a real search in Ikorodu |
+| Screens on desktop and phone | looked at, and fixed where needed |
 
-## Next steps
+## Not proven yet
 
-1. Run the API tests again, and add one for the two new public fields.
-2. Look at every new screen on desktop and phone, and fix what looks wrong. None has been seen rendered yet.
-3. Commit the web work in focused steps.
-4. Update `e2e/flow.spec.ts` and `helpers.ts` for onboarding, the new statuses, `/message` and the handover wording. Add flows for the finder, board, payments and onboarding. Then run the production build and e2e.
-5. Deployment: install DuckDB `httpfs` in the Dockerfile (`DUCKDB_EXTENSION_DIR=/srv/duckdb`), then update `.env.example`, `docs/deploy.md` (1–2 GB memory, outbound access to Overture and Nominatim), README and CI. The Docker image has never been built.
-6. Move the test app to the new version. Try migration `0003` on a `pg_dump` copy of `firstlook_demo` first; it is untested on that data. Existing accounts with a name skip onboarding, so use a new email to see it.
+- The Docker image. There is no Docker on this computer. CI builds it on the next push.
+- A real Pxxl or Vercel deploy, email through Resend, and a real AI key.
+- Migration `0003` on a database that already has leads.
+- Dragging cards on the board on a real touch screen.
+
+## Waiting for the user
+
+- `origin` is `github.com/jayo14/firstlook`, which is **public**. It stops at `4c9d564`. Everything after that is only on this computer. Push, and should the repository be private?
+- The local test app and its data are deleted when the user says testing is done.
 
 ## Tell the user
 
-- Leads come from Overture Maps open data, not Google Places. Google's terms do not allow storing business names, addresses or reviews. So review numbers are typed in by the user, and review gaps are not found automatically.
+- Leads come from Overture Maps open data, not Google Places, because Google's terms do not allow storing the details. Review numbers are typed in by the user.
 - The statistics in the pasted spec are unverified and are not used on the site.
-- Still unanswered: create a private GitHub repo `jayo14/firstlook` and push? There is no remote, so all work is only on this computer.
 
 ## Running locally
 
-`S=/tmp/claude-1000/s/014703128017/scratchpad`. A reboot can clear this folder, including the test databases.
+`S=/tmp/claude-1000/s/778464435929/scratchpad`. A reboot can clear this folder, including the databases. README has the setup from zero.
 
-| What | Where |
-| --- | --- |
-| User's test app (old version) | web 3000, API 8000, inbox http://localhost:8025, database `firstlook_demo`, Redis db 5 |
-| New version | web 3100 (`next dev`), API 8100, database `firstlook_next`, Redis db 4, logs in `$S/next/`; just started, not confirmed working |
-| Postgres and Redis | 127.0.0.1:55432 (data in `$S/pg`) and 127.0.0.1:56379 |
-
-- Port 3000 serves from `apps/web/.next`, so `next build` there would break the test app. A copy of the old version is ready in the git worktree `$S/demo/app`; serve port 3000 from its `apps/web` before building.
-- `$S/apitest.sh` runs the API tests with both a plain and a superuser database login.
-- `$S/render/app.mjs` takes screenshots, but still uses the old statuses, routes and port.
-- Earlier transcript: `~/.claude/projects/-home-codegallantx-moi-firstlook/eedbbe78-e0d9-492a-be9a-d281cc1cdfaf.jsonl`
+- Web on 3100, API on 8100, PostgreSQL on 55432, Redis on 56379. `. $S/env.sh` sets the variables.
+- Sign-in links are in `$S/worker.log`.
+- `$S/apitest.sh` runs the API tests with both logins at once.
+- Browser tests: `SITE_URL=http://localhost:3100 E2E_MAIL_LOG=$S/worker.log E2E_BROWSER_CHANNEL=chrome pnpm test:e2e`
