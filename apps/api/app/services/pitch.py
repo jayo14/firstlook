@@ -26,13 +26,14 @@ CHECK_LABELS = {
     "public_only": "Public info only",
 }
 
-_TOKEN = re.compile(r"\[(Your name|Business name|Area|Preview link)\]")
+_TOKEN = re.compile(r"\[(Your name|Your number|Business name|Area|Preview link)\]")
 
 
 def write_pitch(user: User, lead: Lead, kind: PitchKind, preview_url: str) -> str:
     template = FOLLOW_UP_TEMPLATE if kind is PitchKind.FOLLOW_UP else (user.pitch_template or DEFAULT_TEMPLATE)
     values = {
         "Your name": user.display_name,
+        "Your number": f"+{user.whatsapp_number}" if user.whatsapp_number else "",
         "Business name": lead.business_name,
         "Area": lead.area,
         "Preview link": preview_url,

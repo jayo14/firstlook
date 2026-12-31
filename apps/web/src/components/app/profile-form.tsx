@@ -44,7 +44,7 @@ export function ProfileForm({ profile, action, onSaved }: { profile: Profile; ac
       <FormField
         id="whatsapp"
         label="Your WhatsApp number"
-        hint="Optional. Any format works, like 0803 000 0000."
+        hint="Optional. Add it to your messages with [Your number]."
         error={fields.whatsapp_number}
       >
         {(field) => (

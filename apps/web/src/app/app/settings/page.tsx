@@ -44,7 +44,7 @@ function MessageTemplate({ profile }: { profile: Profile }) {
         id="template"
         label="Message"
         error={error}
-        hint="[Your name], [Business name], [Area] and [Preview link] are filled in for each lead."
+        hint="[Your name], [Your number], [Business name], [Area] and [Preview link] are filled in for each lead."
       >
         {(field) => (
           <Textarea

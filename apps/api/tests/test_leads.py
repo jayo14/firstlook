@@ -144,6 +144,17 @@ async def test_follow_up_never_moves_a_lead_backwards(ada: AsyncClient) -> None:
     assert lead["status"] == "REPLIED"
 
 
+async def test_own_message_is_used_for_the_first_pitch(ada: AsyncClient) -> None:
+    template = "Call [Your name] on [Your number] about [Business name]: [Preview link]"
+    assert (await ada.patch("/me", json={"pitch_template": template})).status_code == 200
+    lead_id = (await add_lead(ada))["id"]
+    url = (await publish_preview(ada, lead_id))["url"]
+    first = (await ada.get(f"/leads/{lead_id}/pitch")).json()["message"]
+    assert first == f"Call Ada on +2348030000001 about Royal Hall: {url}"
+    assert (await ada.get(f"/leads/{lead_id}/pitch?kind=follow_up")).json()["message"] != first
+    assert (await ada.patch("/me", json={"pitch_template": None})).json()["pitch_template"].startswith("Good day")
+
+
 async def test_token_like_business_name_is_not_expanded(ada: AsyncClient) -> None:
     lead_id = (await add_lead(ada, business_name="[Your name] Hall"))["id"]
     await publish_preview(ada, lead_id)
