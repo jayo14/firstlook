@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any, ClassVar
 
@@ -10,23 +11,29 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     LargeBinary,
+    Numeric,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class LeadStatus(StrEnum):
-    NEW = "NEW"
-    DEMO_READY = "DEMO_READY"
-    PITCHED = "PITCHED"
+    """The stages of a deal, in order. ARCHIVED stands outside the order."""
+
+    FOUND = "FOUND"
+    PREVIEW_READY = "PREVIEW_READY"
+    CONTACTED = "CONTACTED"
+    PREVIEW_VIEWED = "PREVIEW_VIEWED"
     REPLIED = "REPLIED"
     CALL_BOOKED = "CALL_BOOKED"
+    PROPOSAL_SENT = "PROPOSAL_SENT"
     DEPOSIT_PAID = "DEPOSIT_PAID"
-    LIVE = "LIVE"
+    COMPLETED = "COMPLETED"
     ARCHIVED = "ARCHIVED"
 
 
@@ -34,6 +41,81 @@ class Niche(StrEnum):
     EVENT_CENTRE = "event_centre"
     CAR_PROPERTY = "car_property"
     SALON_FOOD = "salon_food"
+    CLINIC_SPA = "clinic_spa"
+    HOTEL_SHORTLET = "hotel_shortlet"
+
+
+class Opportunity(StrEnum):
+    """Why this business is worth a message."""
+
+    NO_WEBSITE = "no_website"
+    BROKEN_WEBSITE = "broken_website"
+    FEW_REVIEWS = "few_reviews"
+
+
+class LeadSource(StrEnum):
+    MANUAL = "manual"
+    CSV = "csv"
+    FINDER = "finder"
+
+
+class Channel(StrEnum):
+    WHATSAPP = "whatsapp"
+    INSTAGRAM = "instagram"
+    FACEBOOK = "facebook"
+    EMAIL = "email"
+
+
+class ProfileKind(StrEnum):
+    SOLO = "solo"
+    AGENCY = "agency"
+    SIDE = "side"
+
+
+class Currency(StrEnum):
+    NGN = "NGN"
+    USD = "USD"
+    GBP = "GBP"
+    EUR = "EUR"
+    GHS = "GHS"
+    KES = "KES"
+    ZAR = "ZAR"
+
+
+class SiteState(StrEnum):
+    NONE = "none"
+    SOCIAL = "social"
+    UNCHECKED = "unchecked"
+    BROKEN = "broken"
+    INSECURE = "insecure"
+    WORKING = "working"
+
+
+class LoadStatus(StrEnum):
+    NEW = "NEW"
+    LOADING = "LOADING"
+    READY = "READY"
+    FAILED = "FAILED"
+
+
+class EventKind(StrEnum):
+    ADDED = "added"
+    PREVIEW_PUBLISHED = "preview_published"
+    PREVIEW_VIEWED = "preview_viewed"
+    CONTACTED = "contacted"
+    FOLLOWED_UP = "followed_up"
+    STATUS_CHANGED = "status_changed"
+    PAYMENT_SENT = "payment_sent"
+    DEPOSIT_PAID = "deposit_paid"
+    PAID_IN_FULL = "paid_in_full"
+    HANDED_OVER = "handed_over"
+
+
+class PaymentStatus(StrEnum):
+    DRAFT = "DRAFT"
+    SENT = "SENT"
+    DEPOSIT_PAID = "DEPOSIT_PAID"
+    PAID_IN_FULL = "PAID_IN_FULL"
 
 
 class PhotoStatus(StrEnum):
@@ -78,6 +160,9 @@ class User(Base):
     __table_args__ = (
         CheckConstraint(_one_of("license_tier", LicenseTier), name="users_license_tier_check"),
         CheckConstraint("email = lower(email)", name="users_email_lower_check"),
+        CheckConstraint(_one_of("profile_kind", ProfileKind), name="users_profile_kind_check"),
+        CheckConstraint(_one_of("currency", Currency), name="users_currency_check"),
+        CheckConstraint(_one_of("channel", Channel), name="users_channel_check"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_key()
@@ -86,6 +171,18 @@ class User(Base):
     whatsapp_number: Mapped[str | None]
     pitch_template: Mapped[str | None]
     license_tier: Mapped[str] = mapped_column(server_default=LicenseTier.FREE.value)
+    profile_kind: Mapped[str] = mapped_column(server_default=ProfileKind.SOLO.value)
+    brand_name: Mapped[str] = mapped_column(server_default="")
+    contact_email: Mapped[str | None]
+    country: Mapped[str] = mapped_column(server_default="NG")
+    currency: Mapped[str] = mapped_column(server_default=Currency.NGN.value)
+    channel: Mapped[str] = mapped_column(server_default=Channel.WHATSAPP.value)
+    trades: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'::text[]"))
+    logo_id: Mapped[uuid.UUID | None]
+    payment_details: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    next_payment_number: Mapped[int] = mapped_column(server_default=text("1"))
+    onboarded_at: Mapped[datetime | None]
+    notices_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -118,6 +215,12 @@ class Lead(Base):
         UniqueConstraint("user_id", "phone", name="leads_user_phone_key"),
         CheckConstraint(_one_of("status", LeadStatus), name="leads_status_check"),
         CheckConstraint(_one_of("niche", Niche), name="leads_niche_check"),
+        CheckConstraint(_one_of("opportunity", Opportunity), name="leads_opportunity_check"),
+        CheckConstraint(_one_of("source", LeadSource), name="leads_source_check"),
+        CheckConstraint(_one_of("currency", Currency), name="leads_currency_check"),
+        CheckConstraint("deal_value is null or deal_value >= 0", name="leads_deal_value_check"),
+        UniqueConstraint("user_id", "place_id", name="leads_user_place_key"),
+        Index("leads_user_follow_up_idx", "user_id", "follow_up_at"),
         Index("leads_user_status_idx", "user_id", "status"),
         Index("leads_user_created_idx", "user_id", "created_at"),
     )
@@ -127,10 +230,22 @@ class Lead(Base):
     business_name: Mapped[str]
     niche: Mapped[str]
     area: Mapped[str]
-    phone: Mapped[str]
+    phone: Mapped[str | None]
+    email: Mapped[str | None]
     instagram_handle: Mapped[str | None]
+    facebook_url: Mapped[str | None]
     existing_url: Mapped[str | None]
-    status: Mapped[str] = mapped_column(server_default=LeadStatus.NEW.value)
+    status: Mapped[str] = mapped_column(server_default=LeadStatus.FOUND.value)
+    opportunity: Mapped[str] = mapped_column(server_default=Opportunity.NO_WEBSITE.value)
+    source: Mapped[str] = mapped_column(server_default=LeadSource.MANUAL.value)
+    # The business in the open places dataset this lead was made from.
+    place_id: Mapped[str | None]
+    deal_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str] = mapped_column(server_default=Currency.NGN.value)
+    handover_notes: Mapped[str] = mapped_column(server_default="")
+    # 0 before the first message, then the number of the follow-up that is due.
+    follow_up_step: Mapped[int] = mapped_column(server_default=text("0"))
+    follow_up_at: Mapped[datetime | None]
     verification_checks: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     notes: Mapped[str] = mapped_column(server_default="")
     call_at: Mapped[datetime | None]
@@ -191,6 +306,7 @@ class Pitch(Base):
     __table_args__ = (
         _lead_reference("pitches"),
         CheckConstraint(_one_of("kind", PitchKind), name="pitches_kind_check"),
+        CheckConstraint(_one_of("channel", Channel), name="pitches_channel_check"),
         Index("pitches_lead_idx", "lead_id", "created_at"),
     )
 
@@ -198,5 +314,145 @@ class Pitch(Base):
     lead_id: Mapped[uuid.UUID]
     user_id: Mapped[uuid.UUID]
     kind: Mapped[str]
+    channel: Mapped[str] = mapped_column(server_default=Channel.WHATSAPP.value)
+    # What the lead looked like before, so the person can undo.
     previous_status: Mapped[str]
+    previous_step: Mapped[int] = mapped_column(server_default=text("0"))
+    previous_follow_up_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = _created_at()
+
+
+class LeadEvent(Base):
+    """What happened to a lead, for its activity log and the notices."""
+
+    __tablename__ = "lead_events"
+    __table_args__ = (
+        _lead_reference("lead_events"),
+        CheckConstraint(_one_of("kind", EventKind), name="lead_events_kind_check"),
+        Index("lead_events_lead_idx", "lead_id", "created_at"),
+        Index("lead_events_user_idx", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_key()
+    lead_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID]
+    kind: Mapped[str]
+    detail: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class PreviewView(Base):
+    """One opening of a public page. It holds nothing that identifies the visitor."""
+
+    __tablename__ = "preview_views"
+    __table_args__ = (
+        _lead_reference("preview_views"),
+        Index("preview_views_lead_idx", "lead_id", "opened_at"),
+    )
+
+    lead_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    # Made up by the visitor's browser for this one page load.
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID]
+    seconds: Mapped[int] = mapped_column(server_default=text("0"))
+    opened_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PaymentRequest(Base):
+    __tablename__ = "payment_requests"
+    __table_args__ = (
+        _lead_reference("payment_requests"),
+        UniqueConstraint("user_id", "number", name="payment_requests_user_number_key"),
+        CheckConstraint(_one_of("status", PaymentStatus), name="payment_requests_status_check"),
+        CheckConstraint(_one_of("currency", Currency), name="payment_requests_currency_check"),
+        CheckConstraint("total > 0", name="payment_requests_total_check"),
+        CheckConstraint("deposit_percent between 1 and 100", name="payment_requests_deposit_check"),
+        Index("payment_requests_lead_idx", "lead_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_key()
+    lead_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID]
+    number: Mapped[int]
+    client_name: Mapped[str]
+    scope: Mapped[str]
+    currency: Mapped[str]
+    total: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    deposit_percent: Mapped[int]
+    status: Mapped[str] = mapped_column(server_default=PaymentStatus.DRAFT.value)
+    # Copied from the profile when the request is made, so later changes do not alter it.
+    payment_details: Mapped[dict[str, Any]]
+    sent_at: Mapped[datetime | None]
+    deposit_paid_at: Mapped[datetime | None]
+    paid_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created_at()
+
+
+class SavedSearch(Base):
+    __tablename__ = "saved_searches"
+    __table_args__ = (UniqueConstraint("user_id", "area_id", "trade", "bucket", name="saved_searches_key"),)
+
+    id: Mapped[uuid.UUID] = _uuid_key()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    area_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"))
+    trade: Mapped[str]
+    bucket: Mapped[str]
+    created_at: Mapped[datetime] = _created_at()
+
+
+# Areas and places are public open data, shared by every account. They have no owner.
+
+
+class Area(Base):
+    __tablename__ = "areas"
+    __table_args__ = (CheckConstraint(_one_of("status", LoadStatus), name="areas_status_check"),)
+
+    id: Mapped[uuid.UUID] = _uuid_key()
+    # The place's id in OpenStreetMap, such as relation/3710302.
+    osm_key: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    label: Mapped[str]
+    country: Mapped[str]
+    west: Mapped[float]
+    south: Mapped[float]
+    east: Mapped[float]
+    north: Mapped[float]
+    status: Mapped[str] = mapped_column(server_default=LoadStatus.NEW.value)
+    requested_at: Mapped[datetime | None]
+    loaded_at: Mapped[datetime | None]
+
+
+class AreaQuery(Base):
+    """Answers from the area lookup service, which asks its users to keep them."""
+
+    __tablename__ = "area_queries"
+
+    query: Mapped[str] = mapped_column(primary_key=True)
+    area_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Place(Base):
+    __tablename__ = "places"
+    __table_args__ = (
+        CheckConstraint(_one_of("site_state", SiteState), name="places_site_state_check"),
+        Index("places_position_idx", "lon", "lat"),
+        Index("places_trades_idx", "trades", postgresql_using="gin"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    trades: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    lon: Mapped[float]
+    lat: Mapped[float]
+    address: Mapped[str] = mapped_column(server_default="")
+    phone: Mapped[str | None]
+    is_mobile: Mapped[bool] = mapped_column(server_default=text("false"))
+    email: Mapped[str | None]
+    website: Mapped[str | None]
+    facebook_url: Mapped[str | None]
+    instagram_handle: Mapped[str | None]
+    confidence: Mapped[float]
+    site_state: Mapped[str]
+    site_checked_at: Mapped[datetime | None]
+    loaded_at: Mapped[datetime] = _created_at()

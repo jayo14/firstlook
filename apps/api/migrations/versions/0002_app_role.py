@@ -33,7 +33,7 @@ def upgrade() -> None:
             revoke all on alembic_version from {ROLE};
         end
         $$
-        """  # noqa: S608
+        """
     )
 
 

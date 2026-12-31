@@ -6,7 +6,9 @@ dependencies = [
     "alembic>=1.20.1",
     "boto3>=1.45.11",
     "celery>=5.7.0",
+    "duckdb>=2.0.1",
     "fastapi>=0.170.8",
+    "fpdf2>=2.9.0",
     "httpx>=0.29.0",
     "phonenumbers>=9.0.46",
     "pillow>=13.0.0",
@@ -38,6 +40,7 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "N", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+"migrations/*" = ["S608", "E501"]
 
 [tool.mypy]
 python_version = "3.13"
