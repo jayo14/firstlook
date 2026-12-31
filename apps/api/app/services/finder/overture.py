@@ -26,8 +26,8 @@ _EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
 _NOT_A_WEBSITE = (
     "facebook.com", "fb.com", "fb.me", "instagram.com", "twitter.com", "x.com", "tiktok.com", "youtube.com",
     "linkedin.com", "wa.me", "whatsapp.com", "t.me", "linktr.ee", "beacons.ai", "bio.link", "business.site",
-    "google.com", "goo.gl", "booking.com", "airbnb.com", "tripadvisor.com", "hotels.ng", "jiji.ng", "jumia.com.ng",
-    "wixsite.com/website",
+    "google.com", "goo.gl", "g.page", "booking.com", "airbnb.com", "tripadvisor.com", "hotels.ng", "jiji.ng",
+    "jumia.com.ng", "wixsite.com/website",
 )  # fmt: skip
 
 

@@ -43,6 +43,7 @@ def test_records_are_cleaned() -> None:
     [
         (["https://www.instagram.com/royal"], "social"),
         (["http://linktr.ee/royal"], "social"),
+        (["https://g.page/royal"], "social"),
         (["https://royalhall.example"], "unchecked"),
         (["https://notfacebook.com"], "unchecked"),
         (["javascript:alert(1)"], "social"),
