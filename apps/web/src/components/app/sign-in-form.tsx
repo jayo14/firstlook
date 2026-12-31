@@ -5,12 +5,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { FormField } from "@/components/app/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { api, ApiError, errorMessage } from "@/lib/api";
 
 const RESEND_SECONDS = 30;
 
 export function SignInForm() {
-  const [email, setEmail] = useState("");
+  const hydrated = useHydrated();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -37,9 +38,10 @@ export function SignInForm() {
     }
   }
 
-  function submit(event: FormEvent) {
+  // The field keeps its own value, so what is typed before the page finishes loading is not lost.
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void send(email.trim());
+    void send(String(new FormData(event.currentTarget).get("email")).trim());
   }
 
   if (sentTo) {
@@ -73,7 +75,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form method="post" onSubmit={submit} className="flex flex-col gap-5">
       <FormField id="email" label="Email" error={error}>
         {(field) => (
           <Input
@@ -82,14 +84,13 @@ export function SignInForm() {
             autoComplete="email"
             required
             maxLength={254}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            name="email"
             placeholder="you@example.com"
             className="h-13"
           />
         )}
       </FormField>
-      <Button size="lg" disabled={busy}>
+      <Button size="lg" disabled={!hydrated || busy}>
         {busy ? "Sending" : "Email me a sign-in link"}
       </Button>
     </form>
