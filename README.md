@@ -1,12 +1,13 @@
 # FirstLook
 
-FirstLook turns a local business with no website into a live phone preview and a WhatsApp message you send yourself.
+FirstLook finds local businesses that need a website, turns each one into a live phone preview, and writes the message you
+send yourself. It also tracks follow-ups, deals and payment requests. See [docs/plan.md](docs/plan.md).
 
 | Part | Folder | Stack |
 | --- | --- | --- |
 | Web | `apps/web` | Next.js, TypeScript, shadcn/ui, Tailwind CSS, TanStack Query and Table, Zustand |
 | API | `apps/api` | FastAPI, SQLAlchemy, Alembic, PostgreSQL |
-| Worker | `apps/api/app/worker` | Celery, Redis |
+| Worker | `apps/api/app/worker` | Celery, Redis, DuckDB |
 
 ## Run it locally
 
@@ -34,6 +35,8 @@ cd apps/api && uv run celery -A app.worker.celery_app worker --loglevel=info
 cd apps/web && pnpm install && pnpm dev
 ```
 
+The lead finder reads [Overture Maps](https://overturemaps.org) open data, so it needs an internet connection.
+
 Open http://localhost:3000. With `EMAIL_BACKEND=console`, the sign-in link is printed in the worker's terminal.
 
 ## Check it
@@ -51,6 +54,8 @@ The browser tests need the whole stack running and the worker's log in a file:
 ```sh
 cd apps/web && E2E_MAIL_LOG=/path/to/worker.log pnpm test:e2e
 ```
+
+One of them searches a real area, so the first run can take a few minutes.
 
 ## Deploy it
 

@@ -43,7 +43,7 @@ Create a project from the GitHub repository:
 | Pre-deploy command | `alembic upgrade head` |
 | Health check | HTTP, path `/health/ready`, status `200` |
 | Watch paths | `apps/api/**` |
-| Memory | 1 GB or more |
+| Memory | 1 GB at least, 2 GB is safer. Reading a new area can use 400 MB by itself |
 | Volume | mount path `/data` |
 
 Pxxl finds the `Dockerfile` by itself. Leave the build and start commands empty.
@@ -62,6 +62,12 @@ Add these variables. For the two databases, type `${{` in the value field and pi
 | `EMAIL_FROM` | `FirstLook <login@firstlook.app>` |
 
 Deploy, then open `https://<your-pxxl-address>/health/ready`. It should answer `{"status":"ok"}`.
+
+The API needs to reach the internet. The lead finder uses these addresses, and it also opens the websites of the
+businesses it finds, to see whether they load:
+
+- `stac.overturemaps.org` and `overturemaps-us-west-2.s3.us-west-2.amazonaws.com` for the businesses
+- `nominatim.openstreetmap.org` for area names
 
 If a production setting is missing or unsafe, the API stops at startup and names it in the deploy log.
 
@@ -85,10 +91,12 @@ Deploy, then add your domain. `SITE_URL` here and `WEB_ORIGIN` on Pxxl must be t
 ## 4. Check it
 
 1. Open the site and sign in. The email should arrive within a minute.
-2. Add a lead, upload a photo and wait for it to appear. This proves the worker runs.
-3. Publish a preview and open its link on a phone.
-4. Press **Open WhatsApp** on a phone.
-5. Redeploy the API and check that the photo is still there. This proves the volume is attached.
+2. Open **Find leads** and search an area. The first search takes up to a minute. This proves the API can reach the
+   open data.
+3. Add a lead, upload a photo and wait for it to appear. This proves the worker runs.
+4. Publish a preview and open its link on a phone.
+5. Press **Open WhatsApp** on a phone.
+6. Redeploy the API and check that the photo is still there. This proves the volume is attached.
 
 ## Good to know
 
