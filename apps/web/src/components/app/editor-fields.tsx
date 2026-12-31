@@ -10,7 +10,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { photoUrl } from "@/lib/api";
-import { ACCENTS, type Accent, type CopyField, type Niche, type Photo, type PreviewContent } from "@/lib/types";
+import {
+  ACCENTS,
+  type Accent,
+  type Audit,
+  type CopyField,
+  type Lead,
+  type Niche,
+  type Photo,
+  type PreviewContent,
+  type ReviewCount,
+} from "@/lib/types";
 
 export type EditorProps = {
   content: PreviewContent;
@@ -22,7 +32,7 @@ function Group({ title, action, children }: { title: string; action?: ReactNode;
   return (
     <section className="flex flex-col gap-5">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-medium tracking-[-0.03em]">{title}</h2>
+        <h2 className="text-lg font-medium tracking-[-0.02em]">{title}</h2>
         {action}
       </div>
       {children}
@@ -147,6 +157,8 @@ const ITEM_TITLES: Record<Niche, { title: string; add: string; name: string }> =
   event_centre: { title: "Packages", add: "Add a package", name: "Saturday, full day" },
   car_property: { title: "Listings", add: "Add a listing", name: "Toyota Corolla" },
   salon_food: { title: "Menu and services", add: "Add an item", name: "Jollof rice and chicken" },
+  clinic_spa: { title: "Treatments", add: "Add a treatment", name: "Dental cleaning" },
+  hotel_shortlet: { title: "Rooms", add: "Add a room", name: "One-bedroom flat" },
 };
 const MAX_ITEMS = 12;
 
@@ -283,5 +295,187 @@ export function LookFields({ photos, content, edit }: EditorProps & { photos: Ph
         <p className="text-muted-foreground">Add photos in step 1 and they will appear here.</p>
       )}
     </Group>
+  );
+}
+
+const STARTER_TIPS = [
+  "Ask happy customers for a review after each visit",
+  "Add your website link to your Google listing",
+  "Reply to every new review",
+];
+
+function today(): string {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+/** The user reads these numbers on Google and types them in, so they are always theirs to stand behind. */
+export function AuditFields({ lead, content, errors, edit }: EditorProps & { lead: Lead }) {
+  const { audit } = content;
+  const search = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lead.business_name} ${lead.area}`)}`;
+  const set = (change: Partial<Audit>) => audit && edit({ audit: { ...audit, ...change } });
+  const setNearby = (index: number, value: ReviewCount) =>
+    audit && set({ nearby: audit.nearby.map((item, position) => (position === index ? value : item)) });
+
+  return (
+    <Group
+      title="Review check"
+      action={
+        audit ? (
+          <Button variant="ghost" onClick={() => edit({ audit: null })}>
+            Remove
+          </Button>
+        ) : undefined
+      }
+    >
+      <p className="-mt-3 text-muted-foreground">
+        Compare their Google reviews with the top places nearby. A gap they can see gets more replies.
+      </p>
+      {audit ? (
+        <div className="flex flex-col gap-5">
+          <p>
+            <a href={search} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">
+              Open Google Maps
+            </a>{" "}
+            and type what you see.
+          </p>
+          <ReviewInputs
+            label={lead.business_name}
+            value={audit.own}
+            errors={errors}
+            path="audit.own"
+            onChange={(own) => set({ own })}
+          />
+          {audit.nearby.map((value, index) => (
+            <ReviewInputs
+              key={index}
+              label={`Nearby place ${index + 1}`}
+              value={value}
+              errors={errors}
+              path={`audit.nearby.${index}`}
+              onChange={(next) => setNearby(index, next)}
+              onRemove={
+                audit.nearby.length > 1
+                  ? () => set({ nearby: audit.nearby.filter((_, position) => position !== index) })
+                  : undefined
+              }
+            />
+          ))}
+          {audit.nearby.length < 3 && (
+            <Button
+              variant="ghost"
+              className="self-start"
+              onClick={() => set({ nearby: [...audit.nearby, { rating: 0, reviews: 0 }] })}
+            >
+              <PlusIcon /> Add a nearby place
+            </Button>
+          )}
+          <FormField id="checked-on" label="Day you looked" error={errors["audit.checked_on"]}>
+            {(field) => (
+              <Input
+                {...field}
+                type="date"
+                max={today()}
+                value={audit.checked_on}
+                onChange={(event) => event.target.value && set({ checked_on: event.target.value })}
+              />
+            )}
+          </FormField>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-[15px] font-medium">What would help them</legend>
+            {[0, 1, 2].map((index) => (
+              <Input
+                key={index}
+                aria-label={`Tip ${index + 1}`}
+                maxLength={140}
+                value={audit.tips[index] ?? ""}
+                onChange={(event) => {
+                  const tips = [0, 1, 2].map((position) =>
+                    position === index ? event.target.value : (audit.tips[position] ?? ""),
+                  );
+                  set({ tips });
+                }}
+              />
+            ))}
+          </fieldset>
+        </div>
+      ) : (
+        <Button
+          variant="outline"
+          className="self-start"
+          onClick={() =>
+            edit({
+              audit: {
+                own: { rating: 0, reviews: 0 },
+                nearby: [{ rating: 0, reviews: 0 }],
+                checked_on: today(),
+                tips: STARTER_TIPS,
+              },
+            })
+          }
+        >
+          <PlusIcon /> Add a review check
+        </Button>
+      )}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <Checkbox
+          checked={content.show_before}
+          onCheckedChange={(on) => edit({ show_before: on === true })}
+          className="size-5 rounded-[0.4rem]"
+        />
+        Let them switch between today and the new website
+      </label>
+    </Group>
+  );
+}
+
+function ReviewInputs({
+  label,
+  value,
+  errors,
+  path,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  value: ReviewCount;
+  errors: Record<string, string>;
+  path: string;
+  onChange: (value: ReviewCount) => void;
+  onRemove?: () => void;
+}) {
+  const error = errors[`${path}.rating`] ?? errors[`${path}.reviews`];
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-[15px] font-medium">{label}</p>
+      <div className="flex items-center gap-2">
+        <Input
+          type="number"
+          aria-label={`Stars for ${label}`}
+          aria-invalid={Boolean(errors[`${path}.rating`])}
+          min={0}
+          max={5}
+          step={0.1}
+          value={value.rating || ""}
+          placeholder="Stars"
+          onChange={(event) => onChange({ ...value, rating: Number(event.target.value) })}
+        />
+        <Input
+          type="number"
+          aria-label={`Reviews for ${label}`}
+          aria-invalid={Boolean(errors[`${path}.reviews`])}
+          min={0}
+          step={1}
+          value={value.reviews || ""}
+          placeholder="Reviews"
+          onChange={(event) => onChange({ ...value, reviews: Number(event.target.value) })}
+        />
+        {onRemove && (
+          <Button variant="ghost" size="icon" aria-label={`Remove ${label}`} onClick={onRemove}>
+            <XIcon />
+          </Button>
+        )}
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
   );
 }

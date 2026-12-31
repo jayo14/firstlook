@@ -7,9 +7,10 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AiRewrite } from "@/components/app/ai-rewrite";
-import { CopyFields, DetailFields, ItemFields, LookFields } from "@/components/app/editor-fields";
+import { AuditFields, CopyFields, DetailFields, ItemFields, LookFields } from "@/components/app/editor-fields";
 import { LiveSwitch } from "@/components/app/live-switch";
 import { LoadFailed } from "@/components/app/page-parts";
+import { ConceptView } from "@/components/preview/concept-view";
 import { PhoneFrame } from "@/components/preview/phone-frame";
 import { PreviewPage } from "@/components/preview/preview-page";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { NICHE_LABELS } from "@/lib/labels";
 import { toPreviewPhotos } from "@/lib/photos";
-import { useLead, usePhotos, usePreview, usePreviewAction, useSavePreview } from "@/lib/queries";
+import { useLead, usePhotos, usePreview, usePreviewAction, useProfile, useSavePreview } from "@/lib/queries";
 import { COPY_FIELDS, NICHES, type Lead, type Niche, type Photo, type Preview, type PreviewContent } from "@/lib/types";
 import { toDraft, useDrafts } from "@/stores/drafts";
 
@@ -28,6 +29,7 @@ function withoutBlanks(content: PreviewContent): PreviewContent {
     ...content,
     features: content.features.filter((feature) => feature.trim()),
     items: content.items.filter((item) => item.name.trim() || item.detail.trim() || item.price.trim()),
+    audit: content.audit && { ...content.audit, tips: content.audit.tips.filter((tip) => tip.trim()) },
   };
 }
 
@@ -44,6 +46,7 @@ export default function PreviewStep() {
 function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; preview: Preview }) {
   const { drafts, edit, setTemplate, discard } = useDrafts();
   const [showPhone, setShowPhone] = useState(false);
+  const { data: profile } = useProfile();
   const save = useSavePreview(lead.id);
   const action = usePreviewAction(lead.id);
   const draft = drafts[lead.id] ?? toDraft(preview);
@@ -91,6 +94,23 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
         : "Not published yet";
   const photosById = new Map(photos.map((photo) => [photo.id, photo]));
   const chosen = content.photo_ids.flatMap((photoId) => photosById.get(photoId) ?? []);
+  const shown = withoutBlanks(content);
+  const page = {
+    template: draft.template_key,
+    businessName: lead.business_name,
+    area: lead.area,
+    phone: lead.phone,
+    email: lead.email,
+    instagram: lead.instagram_handle,
+    content: shown,
+    photos: toPreviewPhotos(chosen),
+  };
+  const maker = {
+    name: profile?.brand_name || profile?.display_name || "You",
+    whatsapp_number: profile?.whatsapp_number ?? null,
+    email: profile?.contact_email ?? null,
+    logo_id: profile?.logo_id ?? null,
+  };
   // Failures are shown by the mutations, so callers only need to stop.
   const quietly = (work: Promise<unknown>) => void work.catch(() => undefined);
 
@@ -138,6 +158,7 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
         <LookFields photos={photos} content={content} errors={errors} edit={change} />
         <DetailFields template={draft.template_key} content={content} errors={errors} edit={change} />
         <ItemFields template={draft.template_key} content={content} errors={errors} edit={change} />
+        {preview.is_concept && <AuditFields lead={lead} content={content} errors={errors} edit={change} />}
       </div>
 
       <div className="flex flex-col gap-6 max-xl:order-first xl:sticky xl:top-8">
@@ -162,7 +183,7 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
           <div className="flex flex-wrap gap-2">
             {upToDate ? (
               <Button asChild>
-                <Link href={`/app/leads/${lead.id}/pitch`}>Write the pitch</Link>
+                <Link href={`/app/leads/${lead.id}/message`}>Write the message</Link>
               </Button>
             ) : (
               <Button disabled={busy || stale || waiting > 0} onClick={() => quietly(publish())}>
@@ -194,16 +215,18 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
           label="Live preview"
           className={cn("h-[38rem] self-center", !showPhone && "max-xl:hidden")}
         >
-          <PreviewPage
-            embedded
-            template={draft.template_key}
-            businessName={lead.business_name}
-            area={lead.area}
-            phone={lead.phone}
-            isConcept={preview.is_concept}
-            content={withoutBlanks(content)}
-            photos={toPreviewPhotos(chosen)}
-          />
+          {preview.is_concept ? (
+            <ConceptView
+              embedded
+              {...page}
+              opportunity={lead.opportunity}
+              maker={maker}
+              audit={shown.audit}
+              showBefore={shown.show_before}
+            />
+          ) : (
+            <PreviewPage embedded {...page} isConcept={false} />
+          )}
         </PhoneFrame>
       </div>
     </div>

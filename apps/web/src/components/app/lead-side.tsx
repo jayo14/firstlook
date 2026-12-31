@@ -1,10 +1,13 @@
 "use client";
 
+import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ActivityLog } from "@/components/app/activity-log";
 import { LeadSheet } from "@/components/app/lead-form";
+import { Panel } from "@/components/app/page-parts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,23 +40,31 @@ function Details({ lead }: { lead: Lead }) {
   const [editing, setEditing] = useState(false);
   const update = useUpdateLead(lead.id);
   const rows = [
-    ["Phone", formatPhone(lead.phone)],
+    ["Phone", lead.phone && formatPhone(lead.phone)],
+    ["Email", lead.email],
     ["Instagram", lead.instagram_handle && `@${lead.instagram_handle}`],
-    ["Old website", lead.existing_url],
+    ["Facebook", lead.facebook_url?.replace(/^https?:\/\/(www\.)?/, "")],
+    ["Old website", lead.existing_url?.replace(/^https?:\/\/(www\.)?/, "")],
   ] as const;
   return (
-    <section className="flex flex-col items-start gap-5 rounded-[2rem] bg-card p-7">
-      <dl className="flex w-full flex-col gap-4">
+    <Panel
+      title="Contact"
+      action={
+        <Button variant="ghost" className="-mr-3" onClick={() => setEditing(true)}>
+          Edit details
+        </Button>
+      }
+    >
+      <dl className="flex flex-col gap-3">
         {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-lg break-words">{value || "None"}</dd>
+          <div key={label} className="flex items-baseline justify-between gap-5">
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
+            <dd className={cn("min-w-0 text-right break-words", !value && "text-muted-foreground")}>
+              {value || "None"}
+            </dd>
           </div>
         ))}
       </dl>
-      <Button variant="outline" onClick={() => setEditing(true)}>
-        Edit details
-      </Button>
       <LeadSheet
         open={editing}
         onOpenChange={setEditing}
@@ -65,7 +76,7 @@ function Details({ lead }: { lead: Lead }) {
           toast.success("Details saved");
         }}
       />
-    </section>
+    </Panel>
   );
 }
 
@@ -82,7 +93,7 @@ function Notes({ lead }: { lead: Lead }) {
         : "Saved";
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="notes" className="text-xl font-medium tracking-[-0.02em]">
+      <Label htmlFor="notes" className="text-lg font-medium tracking-[-0.02em]">
         Notes
       </Label>
       <Textarea
@@ -112,7 +123,7 @@ function CallTime({ lead }: { lead: Lead }) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="call-at" className="text-xl font-medium tracking-[-0.02em]">
+      <Label htmlFor="call-at" className="text-lg font-medium tracking-[-0.02em]">
         Call time
       </Label>
       <Input
@@ -171,10 +182,11 @@ function DeleteLead({ lead }: { lead: Lead }) {
 
 export function LeadSide({ lead }: { lead: Lead }) {
   return (
-    <aside className="flex flex-col gap-8">
+    <aside className="flex flex-col gap-7">
       <Details lead={lead} />
       {lead.status === "CALL_BOOKED" && <CallTime lead={lead} />}
       <Notes lead={lead} />
+      <ActivityLog leadId={lead.id} />
       <DeleteLead lead={lead} />
     </aside>
   );

@@ -10,16 +10,17 @@ import { StatusSelect } from "@/components/app/status-select";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
-import { NICHE_LABELS } from "@/lib/labels";
+import { NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
 import { useLead } from "@/lib/queries";
 
 const STEPS = [
   { path: "", label: "Check" },
   { path: "/preview", label: "Preview" },
-  { path: "/pitch", label: "Pitch" },
+  { path: "/message", label: "Message" },
+  { path: "/deal", label: "Deal" },
 ];
 
-/** The heading and the three steps that every page of one lead shares. */
+/** The heading and the four steps that every page of one lead shares. */
 export function LeadShell({ leadId, children }: { leadId: string; children: ReactNode }) {
   const pathname = usePathname();
   const { data: lead, error, refetch } = useLead(leadId);
@@ -37,19 +38,16 @@ export function LeadShell({ leadId, children }: { leadId: string; children: Reac
   if (error) return <LoadFailed error={error} retry={() => void refetch()} />;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-6">
-        <Link href="/app/leads" className="self-start py-1 text-muted-foreground hover:text-foreground">
-          Back to leads
-        </Link>
+    <div className="flex flex-col gap-7">
+      <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           {lead ? (
-            <div className="flex min-w-0 flex-col gap-2">
-              <h1 className="text-4xl leading-none font-medium tracking-[-0.045em] text-balance break-words sm:text-5xl">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="text-3xl leading-tight font-medium tracking-[-0.04em] text-balance break-words sm:text-[2.1rem]">
                 {lead.business_name}
               </h1>
-              <p className="text-lg text-muted-foreground">
-                {NICHE_LABELS[lead.niche]} in {lead.area}
+              <p className="text-muted-foreground">
+                {OPPORTUNITY_LABELS[lead.opportunity]}. {NICHE_LABELS[lead.niche]} in {lead.area}
               </p>
             </div>
           ) : (
@@ -57,7 +55,7 @@ export function LeadShell({ leadId, children }: { leadId: string; children: Reac
           )}
           {lead && <StatusSelect lead={lead} />}
         </div>
-        <nav aria-label="Steps for this lead" className="grid grid-cols-3 rounded-full bg-secondary p-1.5 sm:max-w-md">
+        <nav aria-label="Steps for this lead" className="grid grid-cols-4 rounded-full bg-card p-1.5 sm:max-w-xl">
           {STEPS.map(({ path, label }, index) => {
             const current = pathname === base + path;
             return (
@@ -67,10 +65,11 @@ export function LeadShell({ leadId, children }: { leadId: string; children: Reac
                 aria-current={current ? "step" : undefined}
                 className={cn(
                   "flex h-11 items-center justify-center rounded-full transition-colors duration-300",
-                  current ? "bg-card font-medium" : "text-muted-foreground hover:text-foreground",
+                  current ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {index + 1}. {label}
+                <span className="hidden sm:inline">{index + 1}.&nbsp;</span>
+                {label}
               </Link>
             );
           })}

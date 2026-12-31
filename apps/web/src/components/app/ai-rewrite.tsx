@@ -35,7 +35,7 @@ export function AiRewrite({
   if (!saved) {
     return (
       <Button asChild variant="outline">
-        <Link href="/app/settings#ai">
+        <Link href="/app/settings?tab=ai">
           <SparklesIcon /> Add an AI key
         </Link>
       </Button>

@@ -33,7 +33,7 @@ export function PhotoGrid({ leadId }: { leadId: string }) {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="text-2xl font-medium tracking-[-0.03em]">Photos</h2>
+        <h2 className="text-lg font-medium tracking-[-0.02em]">Photos</h2>
         <p className="text-muted-foreground">Use photos the business has shared publicly.</p>
       </div>
       {error && (
