@@ -1,5 +1,6 @@
 """Checks on the database itself, below the API's own user filters."""
 
+import base64
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -17,6 +18,7 @@ from tests.conftest import add_lead, photo_bytes, publish_preview
 
 TENANT_TABLES = (
     "leads", "photos", "previews", "pitches", "lead_events", "preview_views", "payment_requests", "saved_searches",
+    "ai_providers",
 )  # fmt: skip
 
 
@@ -72,6 +74,7 @@ def test_unsafe_production_settings_are_refused() -> None:
         "proxy_secret": "x" * 32,
         "email_backend": "resend",
         "resend_api_key": "key",
+        "key_encryption_keys": f"1:{base64.b64encode(bytes(32)).decode()}",
     }
     assert Settings(_env_file=None, **good).session_cookie.startswith("__Host-")
     bad = [
@@ -81,6 +84,10 @@ def test_unsafe_production_settings_are_refused() -> None:
         {"resend_api_key": ""},
         {"database_url": "mysql://db"},
         {"storage_backend": "s3"},
+        {"key_encryption_keys": ""},
+        {"key_encryption_keys": "1:c2hvcnQ="},
+        {"key_encryption_keys": "not a key"},
+        {"ai_test_url": "http://127.0.0.1:9"},
     ]
     for change in bad:
         with pytest.raises(ValidationError):

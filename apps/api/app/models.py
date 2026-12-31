@@ -456,3 +456,27 @@ class Place(Base):
     site_state: Mapped[str]
     site_checked_at: Mapped[datetime | None]
     loaded_at: Mapped[datetime] = _created_at()
+
+
+class AiProvider(Base):
+    """One AI company a person connected, with its sealed key. See app/core/secrets.py."""
+
+    __tablename__ = "ai_providers"
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="ai_providers_user_provider_key"),)
+
+    id: Mapped[uuid.UUID] = _uuid_key()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    provider: Mapped[str]
+    key_data: Mapped[bytes] = mapped_column(LargeBinary)
+    key_nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    key_version: Mapped[int]
+    key_hint: Mapped[str]
+    position: Mapped[int] = mapped_column(server_default=text("0"))
+    enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    # The provider refused the key. It is not used again until it is replaced or passes a test.
+    refused: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Model ids in the order they are tried.
+    chosen: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    models: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    checked_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()

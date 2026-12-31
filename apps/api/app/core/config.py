@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     # Shared with the Next.js proxy. Only requests that carry it may state a client IP.
     proxy_secret: SecretStr = SecretStr("")
 
+    # Seals the AI keys people save. `version:base64`, separated by commas. The highest version is used for new keys.
+    key_encryption_keys: SecretStr = SecretStr("")
+    # Sends AI requests to a stand-in server while testing. Refused in production.
+    ai_test_url: str = ""
+
     session_days: int = Field(default=30, ge=1, le=90)
     login_token_minutes: int = Field(default=15, ge=5, le=60)
 
@@ -50,6 +55,14 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL")
         return f"postgresql+psycopg://{rest}"
 
+    @field_validator("key_encryption_keys")
+    @classmethod
+    def check_master_keys(cls, value: SecretStr) -> SecretStr:
+        from app.core.secrets import parse_master_keys
+
+        parse_master_keys(value.get_secret_value())
+        return value
+
     @field_validator("web_origin")
     @classmethod
     def normalise_origin(cls, value: str) -> str:
@@ -75,6 +88,10 @@ class Settings(BaseSettings):
                 raise ValueError("EMAIL_BACKEND=console prints login links and is not allowed in production")
             if len(self.proxy_secret.get_secret_value()) < 32:
                 raise ValueError("PROXY_SECRET must have at least 32 characters in production")
+            if not self.key_encryption_keys.get_secret_value():
+                raise ValueError("KEY_ENCRYPTION_KEYS is required in production")
+            if self.ai_test_url:
+                raise ValueError("AI_TEST_URL is only for testing")
         return self
 
     @property
