@@ -1,0 +1,102 @@
+# Deploy FirstLook
+
+The web app runs on Vercel. The API, the worker and the scheduler run together in **one** container on Pxxl.
+
+```text
+browser ── Vercel (apps/web) ── /api ──> Pxxl (apps/api: API + worker + scheduler)
+                                           ├── PostgreSQL
+                                           ├── Redis
+                                           └── volume at /data (photos)
+```
+
+You do not create a separate worker service. `apps/api/start.sh` starts all three processes, and the container restarts if
+one of them stops.
+
+## Before you start
+
+- The repository on GitHub.
+- A Pxxl account on **Plus** or higher. Free has no databases or volumes.
+- A [Resend](https://resend.com) account with your domain verified. Without it, nobody can sign in.
+- The address people will use, for example `https://firstlook.app`. Both sides need it.
+- One secret that both sides share:
+
+  ```sh
+  openssl rand -hex 32
+  ```
+
+## 1. Databases on Pxxl
+
+Create both in **Europe West** if you can choose, to match the Vercel region in `apps/web/vercel.json`.
+
+1. A **PostgreSQL 16** database. Turn on daily backups.
+2. A **Redis** database.
+
+## 2. API on Pxxl
+
+Create a project from the GitHub repository:
+
+| Setting | Value |
+| --- | --- |
+| Base (working) directory | `apps/api` |
+| Region | Europe West |
+| Port | `8000` |
+| Pre-deploy command | `alembic upgrade head` |
+| Health check | HTTP, path `/health/ready`, status `200` |
+| Watch paths | `apps/api/**` |
+| Memory | 1 GB or more |
+| Volume | mount path `/data` |
+
+Pxxl finds the `Dockerfile` by itself. Leave the build and start commands empty.
+
+Add these variables. For the two databases, type `${{` in the value field and pick the database's `DATABASE_PRIVATE_URL`.
+
+| Variable | Value |
+| --- | --- |
+| `ENVIRONMENT` | `production` |
+| `DATABASE_URL` | reference to PostgreSQL |
+| `REDIS_URL` | reference to Redis |
+| `WEB_ORIGIN` | `https://firstlook.app` |
+| `PROXY_SECRET` | the shared secret |
+| `EMAIL_BACKEND` | `resend` |
+| `RESEND_API_KEY` | your Resend key |
+| `EMAIL_FROM` | `FirstLook <login@firstlook.app>` |
+
+Deploy, then open `https://<your-pxxl-address>/health/ready`. It should answer `{"status":"ok"}`.
+
+If a production setting is missing or unsafe, the API stops at startup and names it in the deploy log.
+
+## 3. Web on Vercel
+
+Import the same repository:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `apps/web` |
+| Framework | Next.js (found automatically) |
+
+| Variable | Value |
+| --- | --- |
+| `API_URL` | `https://<your-pxxl-address>` |
+| `API_PROXY_SECRET` | the same shared secret |
+| `SITE_URL` | `https://firstlook.app` |
+
+Deploy, then add your domain. `SITE_URL` here and `WEB_ORIGIN` on Pxxl must be the address in the browser, exactly.
+
+## 4. Check it
+
+1. Open the site and sign in. The email should arrive within a minute.
+2. Add a lead, upload a photo and wait for it to appear. This proves the worker runs.
+3. Publish a preview and open its link on a phone.
+4. Press **Open WhatsApp** on a phone.
+5. Redeploy the API and check that the photo is still there. This proves the volume is attached.
+
+## Good to know
+
+- **Preview deployments on Vercel** show pages, but sign-in is refused there. The API accepts one origin only.
+- **Each API deploy has a few seconds of downtime**, because a Pxxl volume belongs to one running container at a time.
+- **Moving photos to a bucket** removes that pause and allows more than one container. Set `STORAGE_BACKEND=s3` and the `S3_`
+  variables from `apps/api/.env.example`, remove the volume, and copy its `photos/` folder into the bucket. Pxxl Storage
+  needs the Pro plan. Cloudflare R2 works too.
+- **PostgreSQL superuser logins** skip row-level security. The migrations create a limited role and the API switches to it, so
+  either kind of login is safe.
+- **To change the shared secret**, update both sides, redeploy both, and expect errors between the two deploys.

@@ -12,7 +12,7 @@ FirstLook turns a local business with no website into a live phone preview and a
 
 You need Node 22, pnpm, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 and Redis.
 
-Create a database user that is **not** a superuser. Superusers skip row-level security, and the tests check for this.
+Create a user and two databases:
 
 ```sh
 psql -U postgres -c "create role firstlook login password 'firstlook' nosuperuser nobypassrls"
@@ -54,12 +54,7 @@ cd apps/web && E2E_MAIL_LOG=/path/to/worker.log pnpm test:e2e
 
 ## Deploy it
 
-**Web on Vercel.** Set the root folder to `apps/web`, and set `API_URL`, `API_PROXY_SECRET` and `NEXT_PUBLIC_SITE_URL`.
-
-**API, worker and scheduler.** `apps/api/Dockerfile` builds one image for all three. The API is its default command, and the
-other two commands are at the top of the file. Run `alembic upgrade head` before each release, and run only one scheduler.
-Production settings are checked at startup: HTTPS, a real email provider and a proxy secret of 32 or more characters are
-required. Use `STORAGE_BACKEND=s3` when the API and the worker do not share a disk.
+See [docs/deploy.md](docs/deploy.md) for Pxxl and Vercel, step by step.
 
 ## How it stays safe
 
