@@ -84,10 +84,10 @@ One function, `run(user, task)`, is the only way the app calls AI. It takes the 
 | What happens | What it does |
 | --- | --- |
 | Timeout, 5xx, or an unusable reply | Next model |
-| Model missing | Next model. Mark that model |
+| Model missing or blocked (404, 403) | Next model |
 | Limit reached (429) | Rest this model for the time the provider states, or 60 seconds. Next model |
 | Out of credit (402) | Rest the provider for an hour. Next provider |
-| Key refused (401, 403) | Mark "Key refused" and stop using it until it is replaced. Next provider |
+| Key refused (401) | Mark "Key refused" and stop using it until it is replaced. Next provider |
 
 - Each try has 30 seconds, and the whole task has 90. Resting times are kept in Redis.
 - A task can require image reading. Models without it are skipped.
