@@ -172,8 +172,8 @@ async def test_damaged_photo_is_marked_failed(ada: AsyncClient) -> None:
 
 async def test_large_uploads_are_refused(ada: AsyncClient) -> None:
     lead_id = (await add_lead(ada))["id"]
-    assert (await upload(ada, lead_id, b"0" * (8 * 1024 * 1024 + 1))).status_code == 413
-    assert (await upload(ada, lead_id, b"0" * (10 * 1024 * 1024))).status_code == 413
+    assert (await upload(ada, lead_id, b"0" * (4 * 1024 * 1024 + 1))).status_code == 413
+    assert (await upload(ada, lead_id, b"0" * (6 * 1024 * 1024))).status_code == 413
 
 
 async def test_photos_of_another_lead_cannot_be_used(ada: AsyncClient, ben: AsyncClient) -> None:

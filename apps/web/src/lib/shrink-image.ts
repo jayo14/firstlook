@@ -1,5 +1,7 @@
 const MAX_SIDE = 2400;
 const LEAVE_ALONE_BYTES = 1_500_000;
+/** The API and Vercel refuse anything larger. Keep in step with apps/api/app/routers/photos.py. */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 /** Make a large phone photo smaller before upload, to save the person's mobile data. */
 export async function shrinkImage(file: File): Promise<File> {

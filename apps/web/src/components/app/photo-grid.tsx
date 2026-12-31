@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { errorMessage, photoUrl } from "@/lib/api";
 import { useDeletePhoto, usePhotos, useUploadPhoto } from "@/lib/queries";
-import { shrinkImage } from "@/lib/shrink-image";
+import { MAX_UPLOAD_BYTES, shrinkImage } from "@/lib/shrink-image";
 
 const MAX_PHOTOS = 12;
 
@@ -21,7 +21,9 @@ export function PhotoGrid({ leadId }: { leadId: string }) {
     // One at a time: it is kinder to a slow connection, and a failure stops only its own photo.
     for (const file of files.slice(0, room)) {
       try {
-        await upload.mutateAsync(await shrinkImage(file));
+        const photo = await shrinkImage(file);
+        if (photo.size > MAX_UPLOAD_BYTES) toast.error(`${file.name}: Use a photo under 4 MB.`);
+        else await upload.mutateAsync(photo);
       } catch (caught) {
         toast.error(`${file.name}: ${errorMessage(caught)}`);
       }

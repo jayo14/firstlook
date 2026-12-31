@@ -19,7 +19,8 @@ from app.worker.tasks import delete_photo_files, process_photo
 
 router = APIRouter(tags=["photos"])
 
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+# Vercel, which passes uploads on to this API, accepts request bodies up to 4.5 MB.
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 MAX_PHOTOS_PER_LEAD = 12
 
 
@@ -35,7 +36,7 @@ async def upload_photo(lead_id: uuid.UUID, user: CurrentUser, db: Db, file: Anno
     await enforce_limit("upload", str(user.id), limit=120, window_seconds=3600)
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise AppError(413, "too_large", "Use a photo under 8 MB.")
+        raise AppError(413, "too_large", "Use a photo under 4 MB.")
     try:
         await run_in_threadpool(check_image, data)
     except BadImageError as exc:
