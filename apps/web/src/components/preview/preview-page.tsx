@@ -19,9 +19,11 @@ export type PreviewPageProps = {
   template: Niche;
   businessName: string;
   area: string;
-  phone: string;
+  phone: string | null;
+  email?: string | null;
+  instagram?: string | null;
   isConcept: boolean;
-  content: Omit<PreviewContent, "photo_ids" | "unreviewed">;
+  content: Omit<PreviewContent, "photo_ids" | "unreviewed" | "audit" | "show_before">;
   photos: PreviewPhoto[];
   /** Set when the page is shown inside another one, which already has its own main heading. */
   embedded?: boolean;
@@ -56,7 +58,35 @@ const TEMPLATES: Record<Niche, { action: string; features: string; items: string
     about: "About us",
     heading: "font-round font-bold tracking-[-0.03em]",
   },
+  clinic_spa: {
+    action: "Book a visit",
+    features: "What to expect",
+    items: "Treatments",
+    about: "About us",
+    heading: "font-sans font-medium tracking-[-0.035em]",
+  },
+  hotel_shortlet: {
+    action: "Ask about a room",
+    features: "What you get",
+    items: "Rooms",
+    about: "About the place",
+    heading: "font-serif font-normal tracking-[-0.02em]",
+  },
 };
+
+type Contact = { href: string; label: string; short: string };
+
+/** The best way to reach this business, or null when none is known yet. */
+function contactFor({
+  phone,
+  email,
+  instagram,
+}: Pick<PreviewPageProps, "phone" | "email" | "instagram">): Contact | null {
+  if (phone) return { href: `https://wa.me/${phone}`, label: "on WhatsApp", short: "WhatsApp" };
+  if (email) return { href: `mailto:${email}`, label: "by email", short: "Email us" };
+  if (instagram) return { href: `https://www.instagram.com/${instagram}/`, label: "on Instagram", short: "Instagram" };
+  return null;
+}
 
 function Photo({
   photo,
@@ -98,6 +128,8 @@ export function PreviewPage({
   businessName,
   area,
   phone,
+  email,
+  instagram,
   isConcept,
   content,
   photos,
@@ -107,7 +139,7 @@ export function PreviewPage({
   const Headline = embedded ? "p" : "h1";
   const Main = embedded ? "div" : "main";
   const accent = ACCENT_COLORS[content.accent];
-  const chat = `https://wa.me/${phone}`;
+  const contact = contactFor({ phone, email, instagram });
   const [cover, ...gallery] = photos;
   const highlights = content.capacity ? [`Seats ${content.capacity}`, ...content.features] : content.features;
   const style = { "--solid": accent.solid, "--soft": accent.soft } as CSSProperties;
@@ -122,9 +154,15 @@ export function PreviewPage({
 
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 @3xl:px-10">
         <p className={cn("text-lg leading-tight", heading)}>{businessName}</p>
-        <a href={chat} rel="noopener" className="shrink-0 py-2 text-sm font-medium underline underline-offset-4">
-          WhatsApp
-        </a>
+        {contact && (
+          <a
+            href={contact.href}
+            rel="noopener"
+            className="shrink-0 py-2 text-sm font-medium underline underline-offset-4"
+          >
+            {contact.short}
+          </a>
+        )}
       </header>
 
       <Main className="mx-auto flex max-w-5xl flex-col gap-14 px-5 pb-16 @3xl:gap-24 @3xl:px-10 @3xl:pb-28">
@@ -151,13 +189,15 @@ export function PreviewPage({
             {content.subheadline && (
               <p className="max-w-[46ch] text-lg leading-relaxed text-pretty text-[#5c554f]">{content.subheadline}</p>
             )}
-            <a
-              href={chat}
-              rel="noopener"
-              className="mt-1 flex min-h-13 w-full items-center justify-center rounded-full bg-(--solid) px-8 text-base font-semibold text-white @md:w-fit"
-            >
-              {action} on WhatsApp
-            </a>
+            {contact && (
+              <a
+                href={contact.href}
+                rel="noopener"
+                className="mt-1 flex min-h-13 w-full items-center justify-center rounded-full bg-(--solid) px-8 text-base font-semibold text-white @md:w-fit"
+              >
+                {action} {contact.label}
+              </a>
+            )}
           </div>
         </div>
 
@@ -222,13 +262,15 @@ export function PreviewPage({
             {content.hours && <p className="text-white/85">{content.hours}</p>}
           </div>
           <div className="flex shrink-0 flex-col gap-2.5 @md:flex-row">
-            <a
-              href={chat}
-              rel="noopener"
-              className="flex min-h-12 items-center justify-center rounded-full bg-white px-6 font-semibold text-[#24211f]"
-            >
-              Message us
-            </a>
+            {contact && (
+              <a
+                href={contact.href}
+                rel="noopener"
+                className="flex min-h-12 items-center justify-center rounded-full bg-white px-6 font-semibold text-[#24211f]"
+              >
+                Message us
+              </a>
+            )}
             {content.map_url && (
               <a
                 href={content.map_url}

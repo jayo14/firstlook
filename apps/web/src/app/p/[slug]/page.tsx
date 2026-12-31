@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ConceptView } from "@/components/preview/concept-view";
 import { PreviewPage } from "@/components/preview/preview-page";
+import { ViewTracker } from "@/components/preview/view-tracker";
 import { photoUrl } from "@/lib/api";
 import { toPreviewPhotos } from "@/lib/photos";
 import { getPublicPreview } from "@/lib/server-api";
@@ -31,15 +33,30 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
 export default async function PublicPreviewPage({ params }: PageProps<"/p/[slug]">) {
   const preview = await getPublicPreview((await params).slug);
   if (!preview) notFound();
+  const page = {
+    template: preview.template_key,
+    businessName: preview.business_name,
+    area: preview.area,
+    phone: preview.phone,
+    email: preview.email,
+    instagram: preview.instagram_handle,
+    content: preview.content,
+    photos: toPreviewPhotos(preview.photos),
+  };
   return (
-    <PreviewPage
-      template={preview.template_key}
-      businessName={preview.business_name}
-      area={preview.area}
-      phone={preview.phone}
-      isConcept={preview.is_concept}
-      content={preview.content}
-      photos={toPreviewPhotos(preview.photos)}
-    />
+    <div className="min-h-svh bg-white">
+      <ViewTracker slug={preview.slug} />
+      {preview.maker ? (
+        <ConceptView
+          {...page}
+          opportunity={preview.opportunity}
+          maker={preview.maker}
+          audit={preview.content.audit}
+          showBefore={preview.content.show_before}
+        />
+      ) : (
+        <PreviewPage {...page} isConcept={false} />
+      )}
+    </div>
   );
 }
