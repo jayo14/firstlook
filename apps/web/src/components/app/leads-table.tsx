@@ -1,40 +1,47 @@
 "use client";
 
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { cn } from "cn";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/app/page-parts";
 import { StatusSelect } from "@/components/app/status-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CHECKS, daysAgo, NICHE_LABELS } from "@/lib/labels";
+import { daysAgo, formatMoney, NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
 import type { Lead } from "@/lib/types";
 
 const column = createColumnHelper<Lead>();
-const countChecks = (lead: Lead) => CHECKS.filter(({ key }) => lead.verification_checks[key]).length;
 
 const columns = [
   column.accessor("business_name", {
     header: "Business",
     cell: ({ row, getValue }) => (
-      <Link href={`/app/leads/${row.original.id}`} className="block py-3 text-base font-medium">
+      <Link href={`/app/leads/${row.original.id}`} className="block py-2 text-base leading-snug font-medium">
         {getValue()}
+        <span className="block text-sm font-normal text-muted-foreground">{NICHE_LABELS[row.original.niche]}</span>
       </Link>
     ),
   }),
-  column.accessor("niche", { header: "Type", cell: ({ getValue }) => NICHE_LABELS[getValue()] }),
+  column.accessor("opportunity", { header: "Why", cell: ({ getValue }) => OPPORTUNITY_LABELS[getValue()] }),
   column.accessor("area", { header: "Area" }),
-  column.accessor(countChecks, {
-    id: "checks",
-    header: "Checks",
-    cell: ({ getValue }) => <span className={cn(getValue() < 4 && "font-medium text-primary")}>{getValue()} of 4</span>,
+  column.accessor("status", { header: "Stage", cell: ({ row }) => <StatusSelect lead={row.original} /> }),
+  column.accessor("deal_value", {
+    header: "Value",
+    cell: ({ row: { original: lead } }) =>
+      lead.deal_value === null ? (
+        <span className="text-muted-foreground">Not set</span>
+      ) : (
+        <span className="tabular-nums">{formatMoney(lead.deal_value, lead.currency)}</span>
+      ),
   }),
-  column.accessor("status", { header: "Status", cell: ({ row }) => <StatusSelect lead={row.original} /> }),
   column.accessor("last_pitched_at", {
-    header: "Last pitched",
+    header: "Last message",
     cell: ({ getValue }) => {
       const value = getValue();
-      return value ? <span className="inline-block first-letter:uppercase">{daysAgo(value)}</span> : "Not yet";
+      return value ? (
+        <span className="inline-block first-letter:uppercase">{daysAgo(value)}</span>
+      ) : (
+        <span className="text-muted-foreground">Not yet</span>
+      );
     },
   }),
 ];

@@ -10,9 +10,8 @@ import { STATUS_LABELS } from "@/lib/labels";
 import { useUpdateLead } from "@/lib/queries";
 import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/types";
 
-const DARK: LeadStatus[] = ["REPLIED", "CALL_BOOKED", "LIVE"];
+const DARK: LeadStatus[] = ["REPLIED", "CALL_BOOKED", "PROPOSAL_SENT", "COMPLETED"];
 
-/** Live is missing on purpose: a lead becomes live when its site is marked as live. */
 export function StatusSelect({ lead, id }: { lead: Lead; id?: string }) {
   const update = useUpdateLead(lead.id);
   const status = update.isPending ? (update.variables.status ?? lead.status) : lead.status;
@@ -31,7 +30,7 @@ export function StatusSelect({ lead, id }: { lead: Lead; id?: string }) {
         onChange={(event) => change(event.target.value as LeadStatus)}
         className={cn("rounded-full border-transparent font-medium", STATUS_STYLES[status])}
       >
-        {LEAD_STATUSES.filter((item) => item !== "LIVE" || lead.status === "LIVE").map((item) => (
+        {LEAD_STATUSES.map((item) => (
           <NativeSelectOption key={item} value={item}>
             {STATUS_LABELS[item]}
           </NativeSelectOption>
