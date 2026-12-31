@@ -27,6 +27,7 @@ async def ask() -> str:
     [
         (401, {"error": KEY.get_secret_value()}, {}, FailureKind.REFUSED, 60),
         (400, {"error": "API key not valid. Pass a valid key."}, {}, FailureKind.REFUSED, 60),
+        (400, [{"error": {"message": "Please pass a valid API key"}}], {}, FailureKind.REFUSED, 60),
         (400, {"error": "bad request"}, {}, FailureKind.BROKEN, 60),
         (402, {}, {}, FailureKind.NO_CREDIT, 60),
         (403, {}, {}, FailureKind.MISSING, 60),

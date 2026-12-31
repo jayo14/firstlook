@@ -53,7 +53,8 @@ def _failure(response: httpx.Response) -> AiFailure:
     match response.status_code:
         case 401:
             return AiFailure(FailureKind.REFUSED)
-        case 400 if "api key not valid" in detail or "api_key_invalid" in detail:
+        # Gemini answers 400 for a bad key.
+        case 400 if any(text in detail for text in ("api key not valid", "valid api key", "api_key_invalid")):
             return AiFailure(FailureKind.REFUSED)
         case 402:
             return AiFailure(FailureKind.NO_CREDIT)
