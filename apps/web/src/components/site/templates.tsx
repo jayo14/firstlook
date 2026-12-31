@@ -57,7 +57,7 @@ export function Templates() {
                 label={`Example ${NICHE_LABELS[niche]} preview`}
                 className="h-[33rem] rounded-b-none pb-0 *:rounded-b-none"
               >
-                <PreviewPage {...EXAMPLES[niche]} />
+                <PreviewPage embedded {...EXAMPLES[niche]} />
               </PhoneFrame>
             </div>
           </div>

@@ -23,6 +23,8 @@ export type PreviewPageProps = {
   isConcept: boolean;
   content: Omit<PreviewContent, "photo_ids" | "unreviewed">;
   photos: PreviewPhoto[];
+  /** Set when the page is shown inside another one, which already has its own main heading. */
+  embedded?: boolean;
 };
 
 const ACCENT_COLORS: Record<Accent, { solid: string; soft: string }> = {
@@ -91,8 +93,19 @@ function Section({ title, heading, children }: { title: string; heading: string;
   );
 }
 
-export function PreviewPage({ template, businessName, area, phone, isConcept, content, photos }: PreviewPageProps) {
+export function PreviewPage({
+  template,
+  businessName,
+  area,
+  phone,
+  isConcept,
+  content,
+  photos,
+  embedded = false,
+}: PreviewPageProps) {
   const { action, features, items, about, heading } = TEMPLATES[template];
+  const Headline = embedded ? "p" : "h1";
+  const Main = embedded ? "div" : "main";
   const accent = ACCENT_COLORS[content.accent];
   const chat = `https://wa.me/${phone}`;
   const [cover, ...gallery] = photos;
@@ -114,7 +127,7 @@ export function PreviewPage({ template, businessName, area, phone, isConcept, co
         </a>
       </header>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-14 px-5 pb-16 @3xl:gap-24 @3xl:px-10 @3xl:pb-28">
+      <Main className="mx-auto flex max-w-5xl flex-col gap-14 px-5 pb-16 @3xl:gap-24 @3xl:px-10 @3xl:pb-28">
         <div className="flex flex-col gap-7 @3xl:gap-10">
           {cover && (
             <div
@@ -132,9 +145,9 @@ export function PreviewPage({ template, businessName, area, phone, isConcept, co
               !cover && "-mx-5 bg-(--soft) px-5 py-14 @3xl:mx-0 @3xl:rounded-[1.75rem] @3xl:p-16",
             )}
           >
-            <h1 className={cn("max-w-[16ch] text-[2.6rem] leading-[1.02] text-balance @3xl:text-7xl", heading)}>
+            <Headline className={cn("max-w-[16ch] text-[2.6rem] leading-[1.02] text-balance @3xl:text-7xl", heading)}>
               {content.headline}
-            </h1>
+            </Headline>
             {content.subheadline && (
               <p className="max-w-[46ch] text-lg leading-relaxed text-pretty text-[#5c554f]">{content.subheadline}</p>
             )}
@@ -227,7 +240,7 @@ export function PreviewPage({ template, businessName, area, phone, isConcept, co
             )}
           </div>
         </section>
-      </main>
+      </Main>
     </div>
   );
 }

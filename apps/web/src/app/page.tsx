@@ -98,7 +98,7 @@ export default function LandingPage() {
               label="Example preview for a kitchen"
               className="absolute -bottom-14 left-4 h-[29rem] origin-bottom-left max-sm:scale-[0.6] sm:-bottom-10 lg:-left-28"
             >
-              <PreviewPage {...EXAMPLES.salon_food} />
+              <PreviewPage embedded {...EXAMPLES.salon_food} />
             </PhoneFrame>
             <div className="absolute right-4 bottom-4 max-w-40 rounded-3xl rounded-br-lg bg-[#faf8f5]/75 p-4 text-sm leading-snug ring-1 ring-white/40 backdrop-blur-xl sm:right-6 sm:bottom-6 sm:max-w-60 sm:text-[15px]">
               I made a preview for Tola&apos;s Kitchen. Can you open it on your phone?

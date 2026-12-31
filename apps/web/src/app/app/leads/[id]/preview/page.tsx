@@ -181,6 +181,7 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
         </div>
         <PhoneFrame width={330} label="Live preview" className="h-[38rem] self-center">
           <PreviewPage
+            embedded
             template={draft.template_key}
             businessName={lead.business_name}
             area={lead.area}
