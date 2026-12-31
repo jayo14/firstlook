@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { AiSettings } from "@/components/app/ai-settings";
+import { AiProviders } from "@/components/app/ai-providers";
 import { AreaLoading } from "@/components/app/area-loading";
 import { Choice, IdentityForm, LogoField, MarketForm } from "@/components/app/profile-fields";
 import { Logo } from "@/components/site/logo";
@@ -17,6 +17,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { api } from "@/lib/api";
 import { formatPhone, TRADE_LABELS } from "@/lib/labels";
 import {
+  useAi,
   useArea,
   useFindAreas,
   useFinishOnboarding,
@@ -26,7 +27,6 @@ import {
   useUpdateProfile,
 } from "@/lib/queries";
 import { TRADES, type FoundPlace, type Profile, type ProfileKind, type Trade } from "@/lib/types";
-import { useAiKey } from "@/stores/ai-key";
 
 const KINDS: { value: ProfileKind; label: string; text: string }[] = [
   { value: "solo", label: "Freelancer", text: "I build websites myself" },
@@ -162,13 +162,14 @@ function TradesStep({ profile, next }: { profile: Profile; next: () => void }) {
 }
 
 function AiStep({ next }: { next: () => void }) {
-  const hasKey = useAiKey((state) => Boolean(state.saved));
+  const { data } = useAi();
+  const hasKey = Boolean(data?.connected.length);
   return (
     <Step
       title="Want AI to draft the words?"
-      text="Use your own OpenAI, Gemini or OpenRouter key. It stays in this browser. Previews work without one."
+      text="Connect a provider with your own key. Some are free. Previews work without one."
     >
-      <AiSettings />
+      <AiProviders />
       <Button size="lg" variant={hasKey ? "default" : "outline"} className="self-start" onClick={next}>
         {hasKey ? "Continue" : "Skip for now"}
       </Button>

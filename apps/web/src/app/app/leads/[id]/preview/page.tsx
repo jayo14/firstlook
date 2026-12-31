@@ -150,7 +150,7 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
           action={
             <AiRewrite
               lead={lead}
-              content={content}
+              content={shown}
               onCopy={(copy) => change({ ...copy, unreviewed: COPY_FIELDS.filter((name) => copy[name]) })}
             />
           }

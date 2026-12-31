@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { AiSettings } from "@/components/app/ai-settings";
+import { AiProviders } from "@/components/app/ai-providers";
 import { FormField } from "@/components/app/form-field";
 import { LoadFailed, PageTitle } from "@/components/app/page-parts";
 import { IdentityForm, LogoField, MarketForm, PaymentDetailsForm } from "@/components/app/profile-fields";
@@ -21,7 +21,7 @@ import type { Profile } from "@/lib/types";
 const TABS = {
   profile: "Profile",
   messages: "Messages",
-  ai: "AI key",
+  ai: "AI",
   payments: "Getting paid",
   account: "Account",
 } as const;
@@ -89,10 +89,10 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="ai">
           <Section
-            title="Your AI key"
-            text="It goes from this browser straight to the provider. FirstLook never receives it. Add it again on each device. Signing out removes it."
+            title="AI providers"
+            text="FirstLook tries these from top to bottom, and moves to the next when one fails. Your keys are encrypted, and used only to ask the provider they belong to."
           >
-            <AiSettings />
+            <AiProviders />
           </Section>
         </TabsContent>
         <TabsContent value="payments">

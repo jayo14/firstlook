@@ -2,13 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { serverEnv } from "@/lib/env";
 
-// The browser calls these with the person's own AI key. The key never reaches our server.
-const AI_PROVIDERS = [
-  "https://api.openai.com",
-  "https://generativelanguage.googleapis.com",
-  "https://openrouter.ai",
-].join(" ");
-
 function clientIp(request: NextRequest): string {
   // Set by the hosting platform. It overwrites whatever the visitor sent.
   return request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
@@ -33,7 +26,7 @@ function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    `connect-src 'self' ${AI_PROVIDERS}${isDev ? " ws:" : ""}`,
+    `connect-src 'self'${isDev ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

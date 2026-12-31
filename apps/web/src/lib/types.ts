@@ -306,3 +306,31 @@ export type Payment = {
   deposit_paid_at: string | null;
   paid_at: string | null;
 };
+
+export type AiCatalogItem = {
+  id: string;
+  name: string;
+  about: string;
+  keys_url: string;
+  has_free: boolean;
+  keeps_prompts: boolean;
+};
+
+export type AiModel = { id: string; name: string; free: boolean; images: boolean; missing: boolean };
+
+export type AiProvider = {
+  provider: string;
+  key_hint: string;
+  enabled: boolean;
+  refused: boolean;
+  resting_seconds: number;
+  chosen: AiModel[];
+  models: AiModel[];
+};
+
+export type AiOverview = { catalog: AiCatalogItem[]; connected: AiProvider[] };
+
+export type RewriteFacts = Pick<PreviewContent, "features" | "capacity" | "hours" | "address"> & {
+  items: { name: string; detail: string; price: string }[];
+};
+export type Rewrite = { headline: string; subheadline: string; about: string; provider: string; model: string };

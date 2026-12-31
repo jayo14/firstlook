@@ -5,6 +5,8 @@ import { toast } from "sonner";
 
 import { api, errorMessage } from "@/lib/api";
 import type {
+  AiOverview,
+  AiProvider,
   Area,
   Bucket,
   Channel,
@@ -30,6 +32,8 @@ import type {
   PreviewContent,
   PreviewSummary,
   Profile,
+  Rewrite,
+  RewriteFacts,
   SavedSearch,
   Trade,
 } from "@/lib/types";
@@ -90,6 +94,7 @@ const keys = {
   area: (id: string) => ["finder", "area", id],
   places: ["finder", "places"],
   savedSearches: ["finder", "saved"],
+  ai: ["ai"],
 } as const;
 
 const showError = (error: unknown) => {
@@ -483,4 +488,68 @@ export function useSavedSearches() {
     onError: showError,
   });
   return { ...query, add, remove };
+}
+
+export function useAi() {
+  return useQuery({ queryKey: keys.ai, queryFn: () => api<AiOverview>("/ai/providers") });
+}
+
+/** Changes a provider, then reads the list again so its order and state are right. */
+function useAiMutation<Input, Result>(mutationFn: (input: Input) => Promise<Result>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.ai }),
+  });
+}
+
+/** The form shows its own errors. The key is not kept in the cache after the request. */
+export function useAiConnect() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { provider: string; key: string }) =>
+      api<AiProvider>("/ai/providers", { method: "POST", json: input }),
+    gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.ai }),
+  });
+}
+
+export const useAiChange = () =>
+  useAiMutation(({ provider, ...changes }: { provider: string; enabled?: boolean; models?: string[] }) =>
+    api<AiProvider>(`/ai/providers/${provider}`, { method: "PATCH", json: changes }),
+  );
+
+export const useAiRecheck = () =>
+  useAiMutation((provider: string) => api<AiProvider>(`/ai/providers/${provider}/test`, { method: "POST" }));
+
+export const useAiRemove = () =>
+  useAiMutation((provider: string) => api(`/ai/providers/${provider}`, { method: "DELETE" }));
+
+export function useAiOrder() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (providers: string[]) => api("/ai/providers/order", { method: "PUT", json: { providers } }),
+    // Show the new order at once.
+    onMutate: (providers) =>
+      client.setQueryData<AiOverview>(
+        keys.ai,
+        (old) =>
+          old && {
+            ...old,
+            connected: old.connected.toSorted((a, b) => providers.indexOf(a.provider) - providers.indexOf(b.provider)),
+          },
+      ),
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.ai }),
+  });
+}
+
+export function useRewrite(leadId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (facts: RewriteFacts) => api<Rewrite>(`/leads/${leadId}/rewrite`, { method: "POST", json: facts }),
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.ai }),
+  });
 }
