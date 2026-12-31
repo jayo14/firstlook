@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // request and cacheComponents stays off: there is no static shell to cache.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The optimiser may only resize the images that ship with the site.
+  images: { localPatterns: [{ pathname: "/_next/static/media/**", search: "" }] },
   turbopack: {
     rules: {
       "*.css": {
@@ -19,7 +21,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
