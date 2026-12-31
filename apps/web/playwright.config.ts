@@ -14,6 +14,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL: process.env.SITE_URL ?? "http://localhost:3000",
     channel: process.env.E2E_BROWSER_CHANNEL,
+    actionTimeout: 10_000,
     trace: "retain-on-failure",
   },
 });

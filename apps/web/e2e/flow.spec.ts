@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { addLead, PHOTO, signIn, watchErrors } from "./helpers";
+import { addLead, openNewAccount, PHOTO, signIn, watchErrors } from "./helpers";
 
 test("a lead goes from added to a live site", async ({ page, context, browser }) => {
-  const noErrors = watchErrors(page);
+  // Marking a request as sent is refused once, because there are no bank details yet.
+  const noErrors = watchErrors(page, /409 \(Conflict\)/);
   await signIn(page);
 
   await addLead(page, { name: "Tola's Kitchen", area: "Yaba", phone: "0803 000 0100" });
@@ -14,7 +15,7 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
       await page.getByRole("checkbox", { name }).click();
       await expect(page.getByRole("checkbox", { name })).toBeChecked();
     }
-    await expect(page.getByText("All four are confirmed.")).toBeVisible();
+    await expect(page.getByText("Everything is confirmed.")).toBeVisible();
     await page.getByLabel("Add photos").setInputFiles(PHOTO);
     await expect(page.getByRole("img", { name: "Photo 1" })).toBeVisible({ timeout: 15_000 });
     await page.getByLabel("Notes").fill("Ask for Tola");
@@ -37,14 +38,16 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
   await test.step("a visitor sees a concept that search engines skip", async () => {
     await visitor.goto(url);
     await expect(visitor.getByRole("heading", { name: "Lunch in Yaba today" })).toBeVisible();
-    await expect(visitor.getByText("Concept preview by FirstLook")).toBeVisible();
+    await expect(visitor.getByText("Concept preview by Tobi")).toBeVisible();
     await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
     await expect(visitor.getByRole("img", { name: "Tola's Kitchen in Yaba" })).toHaveJSProperty("complete", true);
+    await visitor.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(visitor.getByText("People who search for you have no page to open.")).toBeVisible();
   });
 
-  await test.step("pitch, undo, and pitch again", async () => {
+  await test.step("send the message, undo, and send it again", async () => {
     await context.route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp" }));
-    await page.getByRole("link", { name: "3. Pitch" }).click();
+    await page.getByRole("link", { name: "3. Message" }).click();
     await expect(page.getByLabel(/Message to/)).toHaveValue(new RegExp(url));
     const open = async () => {
       const popup = page.waitForEvent("popup");
@@ -56,26 +59,116 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
     };
     const status = page.getByLabel("Status of Tola's Kitchen");
     await open();
-    await expect(status).toHaveValue("PITCHED");
+    await expect(status).toHaveValue("CONTACTED");
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(status).toHaveValue("DEMO_READY");
+    await expect(status).toHaveValue("PREVIEW_READY");
     await open();
-    await expect(status).toHaveValue("PITCHED");
-    await status.selectOption("Deposit paid");
-    await expect(status).toBeEnabled();
+    await expect(status).toHaveValue("CONTACTED");
   });
 
-  await test.step("mark the site as live", async () => {
-    await page.getByRole("link", { name: "2. Preview" }).click();
-    await page.getByRole("button", { name: "Mark as live" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Mark as live" }).click();
-    await expect(page.getByLabel("Status of Tola's Kitchen")).toHaveValue("LIVE");
+  await test.step("the maker is told when the business opens the page", async () => {
+    const counted = visitor.waitForResponse((response) => response.url().endsWith("/views"));
     await visitor.reload();
-    await expect(visitor.getByText("Concept preview by FirstLook")).toBeHidden();
+    expect((await counted).status()).toBe(204);
+    await page.reload();
+    await expect(page.getByLabel("Status of Tola's Kitchen")).toHaveValue("PREVIEW_VIEWED");
+    await page.getByRole("button", { name: /Notices, \d new/ }).click();
+    await expect(page.getByText("Tola's Kitchen opened the preview.").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  await test.step("ask for a deposit and record it", async () => {
+    await page.getByRole("link", { name: "4. Deal" }).click();
+    await page.getByRole("button", { name: "New request" }).click();
+    await page.getByLabel("What you will do").fill("One-page website");
+    await page.getByLabel("Total", { exact: true }).fill("150000");
+    await expect(page.getByText(/They pay ₦75,000 to start/)).toBeVisible();
+    await page.getByRole("button", { name: "Save request" }).click();
+    await page.getByRole("button", { name: "Mark as sent" }).click();
+    await page.getByRole("button", { name: "Open Settings" }).click();
+    await page.getByLabel("Bank", { exact: true }).fill("Example Bank");
+    await page.getByLabel("Account name").fill("Tobi Ade");
+    await page.getByLabel("Account number").fill("0123456789");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+    await page.goto("/app/payments");
+    await page.getByRole("button", { name: "Mark as sent" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: /Download request/ }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+    await page.getByRole("button", { name: "Deposit received" }).click();
+    await expect(page.getByRole("button", { name: "Paid in full" })).toBeVisible();
+  });
+
+  await test.step("hand the site over", async () => {
+    await page.getByRole("link", { name: "Tola's Kitchen" }).click();
+    await expect(page.getByLabel("Status of Tola's Kitchen")).toHaveValue("DEPOSIT_PAID");
+    await page.getByRole("button", { name: "Hand over the site" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Hand over the site" }).click();
+    await expect(page.getByText("The site was handed over")).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByRole("heading", { name: "Lunch in Yaba today" })).toBeVisible();
+    await expect(visitor.getByText("Concept preview by Tobi")).toBeHidden();
     await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
   });
 
   noErrors();
+});
+
+test("setup ends with a real search and a first preview", async ({ page }) => {
+  // The first search in an area reads the open dataset over the network.
+  test.setTimeout(240_000);
+  const noErrors = watchErrors(page);
+  await openNewAccount(page);
+  const next = page.getByRole("button", { name: "Continue" });
+  await page.getByText("Freelancer", { exact: true }).click();
+  await next.click();
+  await expect(page.getByLabel("Currency")).toHaveValue("NGN");
+  await next.click();
+  await page.getByText("Event centres", { exact: true }).click();
+  await next.click();
+  await page.getByLabel("Your name").fill("Tobi");
+  await next.click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByLabel("Area").fill("Ikorodu");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText(/in Ikorodu have no website/)).toBeVisible({ timeout: 180_000 });
+  await page.getByRole("button", { name: "Make its preview" }).first().click();
+  await expect(page.getByLabel("Live preview")).toBeVisible();
+
+  await page.goto("/app/find");
+  await page.getByLabel("Area").fill("Ikorodu");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Save lead" }).first().click();
+  await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(2);
+  noErrors();
+});
+
+test("a lead moves across the board", async ({ page }) => {
+  await signIn(page);
+  await addLead(page, { name: "Board Hall", area: "Yaba", phone: "0803 000 0401" });
+  await expect(page.getByRole("heading", { name: "Board Hall" })).toBeVisible();
+  await page.goto("/app/leads?view=board");
+  const column = (name: string) => page.getByRole("region", { name, exact: true });
+  const card = page.getByRole("link", { name: /Board Hall/ });
+
+  const from = await column("Found")
+    .getByRole("link", { name: /Board Hall/ })
+    .boundingBox();
+  const to = await column("Contacted").boundingBox();
+  if (!from || !to) throw new Error("The board is not visible");
+  await page.mouse.move(from.x + 20, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 120, { steps: 12 });
+  await page.mouse.up();
+  await expect(column("Contacted").getByRole("link", { name: /Board Hall/ })).toBeVisible();
+
+  await page.reload();
+  await expect(column("Contacted").getByRole("link", { name: /Board Hall/ })).toBeVisible();
+  await card.click();
+  await expect(page.getByLabel("Status of Board Hall")).toHaveValue("CONTACTED");
 });
 
 test("a csv file is checked, fixed and imported", async ({ page }) => {
@@ -123,7 +216,7 @@ test("ai copy uses the person's key without our server seeing it", async ({ page
   });
 
   await signIn(page);
-  await page.goto("/app/settings");
+  await page.goto("/app/settings?tab=ai");
   await page.getByLabel("Key", { exact: true }).fill(key);
   await page.getByRole("button", { name: "Check key" }).click();
   await page.getByLabel("Model").selectOption("gpt-test");
@@ -145,7 +238,7 @@ test("ai copy uses the person's key without our server seeing it", async ({ page
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
   expect(leaks).toEqual([]);
 
-  await page.goto("/app/settings");
+  await page.goto("/app/settings?tab=account");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/");
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(key);
