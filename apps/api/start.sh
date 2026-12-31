@@ -9,6 +9,8 @@ if [ "$(id -u)" = "0" ]; then
     mkdir -p "${MEDIA_ROOT}"
     chown -R firstlook:firstlook "${MEDIA_ROOT}"
   fi
+  # Otherwise HOME stays /root, which this user cannot read.
+  export HOME=/srv
   exec setpriv --reuid=firstlook --regid=firstlook --init-groups "$0"
 fi
 
