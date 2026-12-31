@@ -38,6 +38,7 @@ All six steps of the last handoff are done, except moving the old test app: its 
 `S=/tmp/claude-1000/s/778464435929/scratchpad`. A reboot can clear this folder, including the databases. README has the setup from zero.
 
 - Web on 3100, API on 8100, PostgreSQL on 55432, Redis on 56379. `. $S/env.sh` sets the variables.
-- Sign-in links are in `$S/worker.log`.
+- Sign-in emails arrive in the test inbox at http://localhost:8025 (`python3 $S/inbox.py`). It keeps them in memory only.
+- Browser tests read links from the worker's log, so start the worker with `EMAIL_BACKEND=console` for them.
 - `$S/apitest.sh` runs the API tests with both logins at once.
 - Browser tests: `SITE_URL=http://localhost:3100 E2E_MAIL_LOG=$S/worker.log E2E_BROWSER_CHANNEL=chrome pnpm test:e2e`
