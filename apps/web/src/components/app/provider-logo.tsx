@@ -1,5 +1,8 @@
 import { cn } from "cn";
 
+// Serper has no vector logo.
+const PNG = new Set(["serper"]);
+
 /** The logos are files of ours, so no other site learns that this page was opened. */
 export function ProviderLogo({ id, className }: { id: string; className?: string }) {
   return (
@@ -10,7 +13,7 @@ export function ProviderLogo({ id, className }: { id: string; className?: string
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG has nothing to optimise */}
-      <img src={`/providers/${id}.svg`} alt="" className="size-1/2" />
+      <img src={`/providers/${id}.${PNG.has(id) ? "png" : "svg"}`} alt="" className="size-1/2" />
     </span>
   );
 }

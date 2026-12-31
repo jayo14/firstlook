@@ -239,7 +239,7 @@ test("ai keys are tested, kept private, and the next provider takes over", async
   await expect(page.getByText("Key ending in 2222")).toBeVisible();
 
   await test.step("put openai first, then groq again, with the keyboard", async () => {
-    const names = page.getByRole("main").getByRole("heading", { level: 3 });
+    const names = page.getByRole("list", { name: "AI providers" }).getByRole("heading", { level: 3 });
     await expect(names).toHaveText(["Groq", "OpenAI"]);
     for (const order of [
       ["OpenAI", "Groq"],
@@ -256,6 +256,19 @@ test("ai keys are tested, kept private, and the next provider takes over", async
       await page.reload();
       await expect(names).toHaveText(order);
     }
+  });
+
+  await test.step("connect and remove a research tool", async () => {
+    await page.getByRole("button", { name: "Add the Serper key" }).click();
+    await page.getByLabel("Key", { exact: true }).fill("bad-serper-key-3333");
+    await page.getByRole("button", { name: "Test and save" }).click();
+    await expect(page.getByText("Serper refused this key.")).toBeVisible();
+    await page.getByLabel("Key", { exact: true }).fill("good-serper-key-4444");
+    await page.getByRole("button", { name: "Test and save" }).click();
+    await expect(page.getByText("Key ending in 4444. 2,490 credits left")).toBeVisible();
+    await page.getByRole("button", { name: "More for Serper" }).click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+    await expect(page.getByRole("button", { name: "Add the Serper key" })).toBeVisible();
   });
 
   await addLead(page, { name: "Glow Room", area: "Gbagada", phone: "0803 000 0301" });

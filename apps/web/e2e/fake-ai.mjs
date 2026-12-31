@@ -21,6 +21,11 @@ createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
 
+  // The research tools, which only tell how many credits are left.
+  if (provider === "firecrawl" || provider === "serper") {
+    const isBad = `${key}${request.headers["x-api-key"]}`.includes("bad");
+    return isBad ? send(403, {}) : send(200, { data: { remainingCredits: 940 }, balance: 2490 });
+  }
   if (path[0] === "models") return send(200, { data: (MODELS[provider] ?? []).map((id) => ({ id })) });
   if (key.includes("bad")) return send(401, { error: { message: "Wrong key" } });
   const isTest = !body.includes("Facts:");

@@ -68,6 +68,7 @@ export function AiProviders() {
       )}
       {connected.length > 0 && (
         <SortableList
+          label="AI providers"
           ids={connected.map((item) => item.provider)}
           onOrder={(ids) => order.mutate(ids)}
           className="flex flex-col gap-3"

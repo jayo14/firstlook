@@ -32,9 +32,11 @@ import type {
   PreviewContent,
   PreviewSummary,
   Profile,
+  ResearchTool,
   Rewrite,
   RewriteFacts,
   SavedSearch,
+  ToolKey,
   Trade,
 } from "@/lib/types";
 
@@ -95,6 +97,7 @@ const keys = {
   places: ["finder", "places"],
   savedSearches: ["finder", "saved"],
   ai: ["ai"],
+  tools: ["research", "tools"],
 } as const;
 
 const showError = (error: unknown) => {
@@ -551,5 +554,32 @@ export function useRewrite(leadId: string) {
     mutationFn: (facts: RewriteFacts) => api<Rewrite>(`/leads/${leadId}/rewrite`, { method: "POST", json: facts }),
     onError: showError,
     onSettled: () => client.invalidateQueries({ queryKey: keys.ai }),
+  });
+}
+
+export function useTools() {
+  return useQuery({ queryKey: keys.tools, queryFn: () => api<ResearchTool[]>("/research/tools") });
+}
+
+/** The form shows its own errors. The key is not kept in the cache after the request. */
+export function useToolConnect() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { tool: string; key: string }) =>
+      api<ToolKey>("/research/tools", { method: "POST", json: input }),
+    gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.tools }),
+  });
+}
+
+export function useToolAction(tool: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (action: "test" | "remove") =>
+      action === "test"
+        ? api<unknown>(`/research/tools/${tool}/test`, { method: "POST" })
+        : api<unknown>(`/research/tools/${tool}`, { method: "DELETE" }),
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.tools }),
   });
 }

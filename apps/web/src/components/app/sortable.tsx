@@ -25,11 +25,13 @@ import { useId, type ReactNode } from "react";
 /** A list people put in order by dragging the handle, or with space and the arrow keys. */
 export function SortableList({
   ids,
+  label,
   onOrder,
   className,
   children,
 }: {
   ids: string[];
+  label: string;
   onOrder: (ids: string[]) => void;
   className?: string;
   children: ReactNode;
@@ -47,7 +49,9 @@ export function SortableList({
   return (
     <DndContext id={id} sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ol className={className}>{children}</ol>
+        <ol aria-label={label} className={className}>
+          {children}
+        </ol>
       </SortableContext>
     </DndContext>
   );

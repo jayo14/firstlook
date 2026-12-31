@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AiProviders } from "@/components/app/ai-providers";
+import { ResearchTools } from "@/components/app/research-tools";
 import { FormField } from "@/components/app/form-field";
 import { LoadFailed, PageTitle } from "@/components/app/page-parts";
 import { IdentityForm, LogoField, MarketForm, PaymentDetailsForm } from "@/components/app/profile-fields";
@@ -93,6 +94,12 @@ export default function SettingsPage() {
             text="FirstLook tries these from top to bottom, and moves to the next when one fails. Your keys are encrypted, and used only to ask the provider they belong to."
           >
             <AiProviders />
+          </Section>
+          <Section
+            title="Research tools"
+            text="These search the web and read pages about a business you pick. One is enough to start. Both together find more."
+          >
+            <ResearchTools />
           </Section>
         </TabsContent>
         <TabsContent value="payments">

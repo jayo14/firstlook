@@ -334,3 +334,6 @@ export type RewriteFacts = Pick<PreviewContent, "features" | "capacity" | "hours
   items: { name: string; detail: string; price: string }[];
 };
 export type Rewrite = { headline: string; subheadline: string; about: string; provider: string; model: string };
+
+export type ToolKey = { key_hint: string; refused: boolean; credits_left: number | null };
+export type ResearchTool = { id: string; name: string; about: string; keys_url: string; key: ToolKey | null };

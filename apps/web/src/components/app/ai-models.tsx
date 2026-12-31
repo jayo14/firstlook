@@ -43,7 +43,7 @@ export function ModelPicker({
 
   return (
     <div className="flex flex-col gap-5">
-      <SortableList ids={chosen} onOrder={setChosen} className="flex flex-col gap-2">
+      <SortableList label="Chosen models" ids={chosen} onOrder={setChosen} className="flex flex-col gap-2">
         {chosen.map((id) => {
           const model = byId.get(id);
           return (
