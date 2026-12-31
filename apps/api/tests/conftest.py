@@ -3,8 +3,8 @@ import tempfile
 
 os.environ.update(
     ENVIRONMENT="test",
-    DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "postgresql://firstlook:firstlook@127.0.0.1:55432/firstlook_test"),
-    REDIS_URL=os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:56379/9"),
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "postgresql://firstlook:firstlook@127.0.0.1:5432/firstlook_test"),
+    REDIS_URL=os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6379/9"),
     WEB_ORIGIN="http://testserver",
     PROXY_SECRET="test-proxy-secret",
     EMAIL_BACKEND="console",
