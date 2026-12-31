@@ -1,55 +1,157 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AiSettings } from "@/components/app/ai-settings";
 import { FormField } from "@/components/app/form-field";
 import { LoadFailed, PageTitle } from "@/components/app/page-parts";
-import { ProfileForm } from "@/components/app/profile-form";
+import { IdentityForm, LogoField, MarketForm, PaymentDetailsForm } from "@/components/app/profile-fields";
+import { useSignOut } from "@/components/app/use-sign-out";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError, errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
+import { STARTER_MESSAGE } from "@/lib/pitch-starter";
 import { useProfile, useUpdateProfile } from "@/lib/queries";
 import type { Profile } from "@/lib/types";
-import { useAiKey } from "@/stores/ai-key";
 
-function Section({ id, title, text, children }: { id?: string; title: string; text: string; children: ReactNode }) {
+const TABS = {
+  profile: "Profile",
+  messages: "Messages",
+  ai: "AI key",
+  payments: "Getting paid",
+  account: "Account",
+} as const;
+type Tab = keyof typeof TABS;
+
+function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <section id={id} className="grid scroll-mt-8 gap-x-16 gap-y-6 border-t py-10 lg:grid-cols-[1fr_1.7fr]">
+    <section className="grid gap-x-12 gap-y-5 border-b py-8 first:pt-2 last:border-0 lg:grid-cols-[1fr_2fr]">
       <div>
-        <h2 className="text-2xl font-medium tracking-[-0.03em]">{title}</h2>
+        <h2 className="text-lg font-medium tracking-[-0.02em]">{title}</h2>
         <p className="mt-1 max-w-[36ch] text-pretty text-muted-foreground">{text}</p>
       </div>
-      <div className="max-w-xl">{children}</div>
+      <div className="max-w-2xl">{children}</div>
     </section>
   );
 }
 
-function MessageTemplate({ profile }: { profile: Profile }) {
+export default function SettingsPage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { data: profile, error, refetch } = useProfile();
+  const asked = params.get("tab") as Tab;
+  const tab: Tab = asked in TABS ? asked : "profile";
+  if (error) return <LoadFailed error={error} retry={() => void refetch()} />;
+  if (!profile) return <Skeleton className="h-96 rounded-3xl" aria-label="Loading" />;
+
+  const saved = () => toast.success("Saved");
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle>Settings</PageTitle>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => router.replace(`/app/settings?tab=${value}`, { scroll: false })}
+        className="gap-6"
+      >
+        <TabsList className="h-11! max-w-full [scrollbar-width:none] justify-start overflow-x-auto rounded-full bg-transparent p-0">
+          {Object.entries(TABS).map(([value, label]) => (
+            <TabsTrigger
+              key={value}
+              value={value}
+              className="h-full flex-none rounded-full px-4 text-[15px] shadow-none data-[state=active]:bg-foreground data-[state=active]:text-background"
+            >
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="profile">
+          <Section title="You and your brand" text="Businesses see these on your previews and payment requests.">
+            <div className="flex flex-col gap-7">
+              <LogoField profile={profile} />
+              <IdentityForm profile={profile} action="Save" onSaved={saved} />
+            </div>
+          </Section>
+          <Section title="Your market" text="Sets how phone numbers are read and which currency new deals use.">
+            <MarketForm profile={profile} action="Save" onSaved={saved} />
+          </Section>
+        </TabsContent>
+        <TabsContent value="messages">
+          <Section
+            title="First message"
+            text="FirstLook writes a different message for each reason: no website, a broken one, or few reviews. Write your own to use one message for all of them."
+          >
+            <OwnMessage key={profile.pitch_template} profile={profile} />
+          </Section>
+        </TabsContent>
+        <TabsContent value="ai">
+          <Section
+            title="Your AI key"
+            text="It goes from this browser straight to the provider. FirstLook never receives it. Add it again on each device. Signing out removes it."
+          >
+            <AiSettings />
+          </Section>
+        </TabsContent>
+        <TabsContent value="payments">
+          <Section
+            title="How clients pay you"
+            text="Printed on your payment requests. Use a bank account, a payment link, or both. The money never passes through FirstLook."
+          >
+            <PaymentDetailsForm profile={profile} action="Save" onSaved={saved} />
+          </Section>
+        </TabsContent>
+        <TabsContent value="account">
+          <Section title="Signed in" text="You can be signed in on more than one device.">
+            <Account profile={profile} />
+          </Section>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function OwnMessage({ profile }: { profile: Profile }) {
   const [template, setTemplate] = useState(profile.pitch_template);
   const update = useUpdateProfile();
   const fields = update.error instanceof ApiError ? Object.values(update.error.fields) : [];
   const error = update.error ? (fields[0] ?? errorMessage(update.error)) : undefined;
+
+  if (template === null) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <p>You are using the built-in messages. You can still change each one before you send it.</p>
+        <Button variant="outline" onClick={() => setTemplate(STARTER_MESSAGE)}>
+          Write my own
+        </Button>
+      </div>
+    );
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
     update.mutate({ pitch_template: template }, { onSuccess: () => toast.success("Message saved") });
   }
 
+  function backToBuiltIn() {
+    if (profile.pitch_template === null) return setTemplate(null);
+    update.mutate({ pitch_template: null }, { onSuccess: () => toast.success("Using the built-in messages") });
+  }
+
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <FormField
         id="template"
-        label="Message"
+        label="Your message"
         error={error}
-        hint="[Your name], [Your number], [Business name], [Area] and [Preview link] are filled in for each lead."
+        hint="Filled in for each lead: [Your name], [Your brand], [Your number], [Business name], [Area], [Preview link]."
       >
         {(field) => (
           <Textarea
             {...field}
-            rows={11}
+            rows={10}
             required
             maxLength={1500}
             value={template}
@@ -60,23 +162,8 @@ function MessageTemplate({ profile }: { profile: Profile }) {
       </FormField>
       <div className="flex flex-wrap gap-2">
         <Button disabled={update.isPending || template === profile.pitch_template}>Save message</Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={update.isPending}
-          onClick={() =>
-            update.mutate(
-              { pitch_template: null },
-              {
-                onSuccess: (saved) => {
-                  setTemplate(saved.pitch_template);
-                  toast.success("The original message is back");
-                },
-              },
-            )
-          }
-        >
-          Use the original
+        <Button type="button" variant="ghost" disabled={update.isPending} onClick={backToBuiltIn}>
+          Use the built-in messages
         </Button>
       </div>
     </form>
@@ -85,68 +172,26 @@ function MessageTemplate({ profile }: { profile: Profile }) {
 
 function Account({ profile }: { profile: Profile }) {
   const [busy, setBusy] = useState(false);
-  const clearKey = useAiKey((state) => state.clear);
+  const signOut = useSignOut();
 
-  async function signOut(everywhere: boolean) {
+  async function leave(everywhere: boolean) {
     setBusy(true);
-    try {
-      await api(everywhere ? "/auth/sign-out-everywhere" : "/auth/sign-out", { method: "POST" });
-      // The next person on this device must not be able to use the key.
-      clearKey();
-      // A full page load drops everything this person had in memory.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/");
-    } catch (error) {
-      toast.error(errorMessage(error));
-      setBusy(false);
-    }
+    if (!(await signOut(everywhere))) setBusy(false);
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-lg">
+      <p>
         Signed in as <b className="font-medium break-all">{profile.email}</b>
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy} onClick={() => void signOut(false)}>
+        <Button variant="outline" disabled={busy} onClick={() => void leave(false)}>
           Sign out
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => void signOut(true)}>
+        <Button variant="ghost" disabled={busy} onClick={() => void leave(true)}>
           Sign out on every device
         </Button>
       </div>
-    </div>
-  );
-}
-
-export default function SettingsPage() {
-  const { data: profile, error, refetch } = useProfile();
-  if (error) return <LoadFailed error={error} retry={() => void refetch()} />;
-  return (
-    <div className="flex flex-col gap-10">
-      <PageTitle>Settings</PageTitle>
-      {profile ? (
-        <div>
-          <Section title="Your details" text="Your name signs every message.">
-            <ProfileForm profile={profile} action="Save details" onSaved={() => toast.success("Details saved")} />
-          </Section>
-          <Section
-            id="ai"
-            title="AI key"
-            text="Your key goes from this browser straight to the provider. FirstLook never receives it. Add it again on each device. Signing out removes it."
-          >
-            <AiSettings />
-          </Section>
-          <Section title="First message" text="Every new pitch starts from this. You can still change each one.">
-            <MessageTemplate profile={profile} />
-          </Section>
-          <Section title="Account" text="You can sign in on more than one device.">
-            <Account profile={profile} />
-          </Section>
-        </div>
-      ) : (
-        <Skeleton className="h-96 rounded-[2rem]" aria-label="Loading" />
-      )}
     </div>
   );
 }

@@ -21,12 +21,13 @@ const COLUMN_LABELS: Record<ImportColumn, string> = {
   niche: "Type",
   area: "Area",
   phone: "Phone",
+  email: "Email",
   instagram_url: "Instagram",
   existing_url: "Website",
   notes: "Notes",
 };
 
-const EXAMPLE = "business_name,niche,area,phone,instagram_url,existing_url,notes";
+const EXAMPLE = "business_name,niche,area,phone,email,instagram_url,existing_url,notes";
 
 /** The API names the Instagram column after the lead field it fills. */
 const toColumn = (field: string) => (field === "instagram_handle" ? "instagram_url" : field) as ImportColumn;
@@ -117,7 +118,9 @@ export default function ImportPage() {
           </p>
         ) : (
           <div className="flex max-w-full flex-col gap-3">
-            <p className="text-lg">Use a CSV file with this first line. The last three columns can be empty.</p>
+            <p className="text-lg">
+              Use a CSV file with this first line. Give a phone, an email or an Instagram name. The rest can be empty.
+            </p>
             <code className="overflow-x-auto rounded-xl bg-muted px-4 py-3 text-sm whitespace-nowrap">{EXAMPLE}</code>
           </div>
         )}
