@@ -710,3 +710,24 @@ class RewriteOut(BaseModel):
     about: str
     provider: str
     model: str
+
+
+class ToolConnect(Input):
+    tool: _line(40, 1)  # type: ignore[valid-type]
+    key: Annotated[SecretStr, AfterValidator(_read_ai_key)]
+
+
+class ToolKeyOut(Output):
+    """What is known about a saved key. The key itself is never part of any response."""
+
+    key_hint: str
+    refused: bool
+    credits_left: int | None
+
+
+class ToolOut(BaseModel):
+    id: str
+    name: str
+    about: str
+    keys_url: str
+    key: ToolKeyOut | None

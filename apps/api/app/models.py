@@ -480,3 +480,23 @@ class AiProvider(Base):
     models: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     checked_at: Mapped[datetime] = mapped_column(server_default=func.now())
     created_at: Mapped[datetime] = _created_at()
+
+
+class ServiceKey(Base):
+    """A search or reading service a person connected for research, with its sealed key."""
+
+    __tablename__ = "service_keys"
+    __table_args__ = (UniqueConstraint("user_id", "tool", name="service_keys_user_tool_key"),)
+
+    id: Mapped[uuid.UUID] = _uuid_key()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    tool: Mapped[str]
+    key_data: Mapped[bytes] = mapped_column(LargeBinary)
+    key_nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    key_version: Mapped[int]
+    key_hint: Mapped[str]
+    refused: Mapped[bool] = mapped_column(server_default=text("false"))
+    # None when the tool does not say.
+    credits_left: Mapped[int | None]
+    checked_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_at: Mapped[datetime] = _created_at()

@@ -18,7 +18,7 @@ from tests.conftest import add_lead, photo_bytes, publish_preview
 
 TENANT_TABLES = (
     "leads", "photos", "previews", "pitches", "lead_events", "preview_views", "payment_requests", "saved_searches",
-    "ai_providers",
+    "ai_providers", "service_keys",
 )  # fmt: skip
 
 
