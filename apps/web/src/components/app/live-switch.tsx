@@ -21,17 +21,17 @@ type Action = "live" | "concept" | "unpublish";
 
 const TEXT: Record<Action, { button: string; title: string; text: string; cancel: string; done: string }> = {
   live: {
-    button: "Mark as live",
-    title: "Mark this site as live?",
-    text: "The concept line comes off and Google can list the page. Do this once the deposit has cleared.",
+    button: "Hand over the site",
+    title: "Hand this site over?",
+    text: "The concept label, the review check and your details come off, and Google can list the page. Do this once the deposit has cleared.",
     cancel: "Keep as concept",
-    done: "The site is live",
+    done: "The site was handed over",
   },
   concept: {
     button: "Return to concept",
     title: "Return this site to a concept?",
-    text: "The concept line goes back on, search engines are asked to drop the page, and the lead returns to Deposit paid.",
-    cancel: "Keep it live",
+    text: "The concept label goes back on, and search engines are asked to drop the page.",
+    cancel: "Keep it handed over",
     done: "The site is a concept again",
   },
   unpublish: {
@@ -43,15 +43,13 @@ const TEXT: Record<Action, { button: string; title: string; text: string; cancel
   },
 };
 
+const isPaid = (lead: Lead) => lead.status === "DEPOSIT_PAID" || lead.status === "COMPLETED";
+
 /** The rarer changes to a published page. Each one is confirmed, because visitors notice it. */
 export function LiveSwitch({ lead, preview, blocked }: { lead: Lead; preview: Preview; blocked: boolean }) {
   const run = usePreviewAction(lead.id);
   if (!preview.is_published) return null;
-  const actions: Action[] = preview.is_concept
-    ? lead.status === "DEPOSIT_PAID"
-      ? ["live", "unpublish"]
-      : ["unpublish"]
-    : ["concept"];
+  const actions: Action[] = preview.is_concept ? (isPaid(lead) ? ["live", "unpublish"] : ["unpublish"]) : ["concept"];
   return (
     <div className="-mx-2 flex flex-wrap gap-1 border-t pt-4">
       {actions.map((action) => (
