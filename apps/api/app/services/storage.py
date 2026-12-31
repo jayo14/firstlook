@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Protocol
 
 import boto3
@@ -15,6 +16,7 @@ class Storage(Protocol):
     def put(self, key: str, data: bytes, content_type: str) -> None: ...
     def get(self, key: str) -> bytes | None: ...
     def delete(self, *keys: str) -> None: ...
+    def check(self) -> None: ...
 
 
 class LocalStorage:
@@ -45,6 +47,11 @@ class LocalStorage:
         for key in keys:
             self._path(key).unlink(missing_ok=True)
 
+    def check(self) -> None:
+        self._root.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=self._root):
+            pass
+
 
 class S3Storage:
     def __init__(self) -> None:
@@ -56,7 +63,15 @@ class S3Storage:
             region_name=settings.s3_region,
             aws_access_key_id=settings.s3_access_key_id,
             aws_secret_access_key=settings.s3_secret_access_key.get_secret_value(),
-            config=Config(connect_timeout=5, read_timeout=20, retries={"max_attempts": 3, "mode": "standard"}),
+            config=Config(
+                connect_timeout=5,
+                read_timeout=20,
+                retries={"max_attempts": 3, "mode": "standard"},
+                # S3-compatible hosts expect the bucket in the path, and not all accept the newer checksums.
+                s3={"addressing_style": "path"},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
         )
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
@@ -74,6 +89,9 @@ class S3Storage:
     def delete(self, *keys: str) -> None:
         for key in keys:
             self._client.delete_object(Bucket=self._bucket, Key=key)
+
+    def check(self) -> None:
+        self._client.head_bucket(Bucket=self._bucket)
 
 
 @lru_cache

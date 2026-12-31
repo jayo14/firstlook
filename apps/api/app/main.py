@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 from app.core.db import get_async_engine
@@ -10,10 +11,13 @@ from app.core.errors import register_error_handlers
 from app.core.middleware import BodyLimitMiddleware, SameOriginMiddleware, SecurityHeadersMiddleware
 from app.core.rate_limit import get_redis
 from app.routers import auth, health, leads, me, photos, previews, public
+from app.services.storage import get_storage
 
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # A deployment that cannot store photos should fail its health check, not fail people later.
+    await run_in_threadpool(get_storage().check)
     yield
     await get_async_engine().dispose()
     await get_redis().aclose()
