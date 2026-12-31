@@ -16,6 +16,7 @@ from pydantic import (
     EmailStr,
     Field,
     PlainSerializer,
+    SecretStr,
     StringConstraints,
     model_validator,
 )
@@ -626,3 +627,86 @@ class PaymentOut(BaseModel):
     sent_at: datetime | None
     deposit_paid_at: datetime | None
     paid_at: datetime | None
+
+
+_AI_KEY = re.compile(r"[\x21-\x7e]{8,400}")
+
+
+def _read_ai_key(value: SecretStr) -> SecretStr:
+    text = value.get_secret_value().strip()
+    if not _AI_KEY.fullmatch(text):
+        raise ValueError("This does not look like a key. Copy the whole key, without spaces.")
+    return SecretStr(text)
+
+
+class AiConnect(Input):
+    provider: _line(40, 1)  # type: ignore[valid-type]
+    key: Annotated[SecretStr, AfterValidator(_read_ai_key)]
+
+
+class AiChange(Input):
+    enabled: bool | None = None
+    models: list[_line(200, 1)] | None = Field(default=None, min_length=1, max_length=10)  # type: ignore[valid-type]
+
+
+class AiOrder(Input):
+    providers: list[_line(40, 1)] = Field(max_length=50)  # type: ignore[valid-type]
+
+
+class AiCatalogItem(BaseModel):
+    id: str
+    name: str
+    about: str
+    keys_url: str
+    has_free: bool
+    keeps_prompts: bool
+
+
+class AiModelOut(BaseModel):
+    id: str
+    name: str
+    free: bool
+    images: bool
+    # The provider no longer lists it, so it is skipped.
+    missing: bool
+
+
+class AiProviderOut(BaseModel):
+    """A connected provider. The key itself is never part of any response."""
+
+    provider: str
+    key_hint: str
+    enabled: bool
+    refused: bool
+    resting_seconds: int
+    chosen: list[AiModelOut]
+    models: list[AiModelOut]
+
+
+class AiOverview(BaseModel):
+    catalog: list[AiCatalogItem]
+    connected: list[AiProviderOut]
+
+
+class FactItem(Input):
+    name: _line(80)  # type: ignore[valid-type]
+    detail: _line(160) = ""  # type: ignore[valid-type]
+    price: _line(40) = ""  # type: ignore[valid-type]
+
+
+class RewriteRequest(Input):
+    """What the person has typed about the business so far, saved or not."""
+
+    features: list[_line(80)] = Field(default_factory=list, max_length=8)  # type: ignore[valid-type]
+    items: list[FactItem] = Field(default_factory=list, max_length=12)
+    capacity: _line(40) = ""  # type: ignore[valid-type]
+    hours: _line(120) = ""  # type: ignore[valid-type]
+    address: _line(160) = ""  # type: ignore[valid-type]
+
+
+class RewriteOut(BaseModel):
+    headline: str
+    subheadline: str
+    about: str
+    provider: str
+    model: str

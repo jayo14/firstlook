@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import logging
 import smtplib
@@ -20,7 +21,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import worker_session
-from app.models import Area, LoadStatus, LoginToken, Photo, PhotoStatus, Place, SiteState, UserSession
+from app.models import AiProvider, Area, LoadStatus, LoginToken, Photo, PhotoStatus, Place, SiteState, UserSession
+from app.services.ai.client import AiFailure, list_models
+from app.services.ai.providers import STALE_AFTER, open_key
+from app.services.ai.registry import PROVIDERS
 from app.services.auth import issue_login_token
 from app.services.email import send_email
 from app.services.finder.overture import FoundPlace, read_places
@@ -213,3 +217,27 @@ def purge_expired() -> None:
         ).all()
         db.commit()
     get_storage().delete(*(original_key(photo_id) for photo_id in stuck))
+
+
+@celery_app.task(name="firstlook.refresh_ai_models")
+def refresh_ai_models(user_id: str, provider_id: str) -> None:
+    """Read a provider's list of models again. The job carries ids only, never a key."""
+    mine = select(AiProvider).where(AiProvider.user_id == uuid.UUID(user_id), AiProvider.provider == provider_id)
+    with worker_session(uuid.UUID(user_id)) as db:
+        row = db.scalar(mine.with_for_update())
+        if row is None or row.checked_at > datetime.now(UTC) - STALE_AFTER:
+            return
+        key = open_key(row)
+        row.checked_at = datetime.now(UTC)
+        db.commit()
+    try:
+        models = asyncio.run(list_models(PROVIDERS[provider_id], key))
+    except AiFailure as failure:
+        logger.info("Could not refresh the models of %s: %s", provider_id, failure.kind.value)
+        return
+    if not models:
+        return
+    with worker_session(uuid.UUID(user_id)) as db:
+        if row := db.scalar(mine):
+            row.models = [model.to_json() for model in models]
+            db.commit()

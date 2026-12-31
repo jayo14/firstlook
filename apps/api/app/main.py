@@ -10,7 +10,7 @@ from app.core.db import get_async_engine
 from app.core.errors import register_error_handlers
 from app.core.middleware import BodyLimitMiddleware, SameOriginMiddleware, SecurityHeadersMiddleware
 from app.core.rate_limit import get_redis
-from app.routers import auth, finder, health, leads, me, payments, photos, previews, public
+from app.routers import ai, auth, finder, health, leads, me, payments, photos, previews, public
 from app.services.storage import get_storage
 
 
@@ -38,7 +38,7 @@ def create_app() -> FastAPI:
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SameOriginMiddleware, allowed_origin=settings.web_origin)
     app.add_middleware(SecurityHeadersMiddleware)
-    for module in (health, auth, me, finder, leads, photos, previews, payments, public):
+    for module in (health, auth, me, finder, leads, photos, previews, payments, ai, public):
         app.include_router(module.router)
     return app
 

@@ -27,6 +27,7 @@ from app.core.rate_limit import get_redis
 from app.main import app
 from app.worker import tasks
 from app.worker.celery_app import celery_app
+from tests.fake_ai import FakeAi, install
 
 ORIGIN = {"Origin": "http://testserver"}
 SignIn = Callable[[str], Awaitable[AsyncClient]]
@@ -140,3 +141,8 @@ def photo_bytes(size: tuple[int, int] = (2000, 1200), image_format: str = "JPEG"
     buffer = io.BytesIO()
     image.save(buffer, format=image_format, exif=exif)
     return buffer.getvalue()
+
+
+@pytest.fixture
+def ai(monkeypatch: pytest.MonkeyPatch) -> FakeAi:
+    return install(monkeypatch)
