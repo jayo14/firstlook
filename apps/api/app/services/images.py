@@ -33,6 +33,10 @@ def all_keys(photo_id: uuid.UUID) -> list[str]:
     return [original_key(photo_id), *(variant_key(photo_id, width) for width in WIDTHS)]
 
 
+def logo_key(logo_id: uuid.UUID) -> str:
+    return f"logos/{logo_id}.png"
+
+
 def _open(data: bytes) -> Image.Image:
     try:
         with warnings.catch_warnings():
@@ -68,3 +72,18 @@ def render_variants(data: bytes) -> RenderedImage:
         clean.save(buffer, format="WEBP", quality=80, method=4)
         variants[width] = buffer.getvalue()
     return RenderedImage(width=upright.width, height=upright.height, variants=variants)
+
+
+def render_logo(data: bytes) -> bytes:
+    """Re-encode a logo as a small PNG and keep its transparency."""
+    image = _open(data)
+    try:
+        logo = ImageOps.exif_transpose(image).convert("RGBA")
+    except (OSError, ValueError, SyntaxError) as exc:
+        raise BadImageError("This image is damaged.") from exc
+    logo.thumbnail((480, 480), Image.Resampling.LANCZOS)
+    clean = Image.new("RGBA", logo.size)
+    clean.paste(logo)
+    buffer = io.BytesIO()
+    clean.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()

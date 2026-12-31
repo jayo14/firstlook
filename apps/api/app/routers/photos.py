@@ -11,7 +11,7 @@ from app.core.rate_limit import enforce_limit
 from app.deps import CurrentUser, Db
 from app.models import Photo, PhotoStatus, Preview
 from app.schemas import PhotoOut
-from app.services.images import BadImageError, check_image, original_key, variant_key
+from app.services.images import BadImageError, check_image, logo_key, original_key, variant_key
 from app.services.jobs import enqueue
 from app.services.leads import get_lead
 from app.services.storage import get_storage
@@ -84,6 +84,14 @@ def _drop_photo(preview: Preview, photo_id: str) -> None:
     if preview.published_content:
         published = preview.published_content
         preview.published_content = {**published, "content": without(published["content"])}
+
+
+@router.get("/media/logos/{logo_id}.png")
+async def read_logo(logo_id: uuid.UUID) -> Response:
+    data = await run_in_threadpool(get_storage().get, logo_key(logo_id))
+    if data is None:
+        raise not_found("This logo")
+    return Response(data, media_type="image/png", headers={"Cache-Control": "public, max-age=86400, immutable"})
 
 
 @router.get("/media/{photo_id}/{width}.webp")
