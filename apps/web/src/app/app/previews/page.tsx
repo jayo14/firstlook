@@ -90,7 +90,7 @@ export default function PreviewsPage() {
                 aria-label={`Edit the preview for ${preview.business_name}`}
                 className={`block aspect-[4/3] overflow-hidden rounded-[2rem] outline-none focus-visible:ring-2 focus-visible:ring-ring ${COVERS[preview.accent]}`}
               >
-                {preview.cover_photo_id && (
+                {preview.cover_photo_id ? (
                   // eslint-disable-next-line @next/next/no-img-element -- already resized by the API
                   <img
                     src={photoUrl(preview.cover_photo_id, 640)}
@@ -98,6 +98,10 @@ export default function PreviewsPage() {
                     loading="lazy"
                     className="size-full object-cover transition-transform duration-700 ease-settle hover:scale-[1.03]"
                   />
+                ) : (
+                  <span className="flex size-full items-end p-7 text-3xl leading-none font-medium tracking-[-0.04em] text-balance text-white">
+                    {preview.business_name}
+                  </span>
                 )}
               </Link>
               <div>

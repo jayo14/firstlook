@@ -198,7 +198,7 @@ export function ItemFields({ template, content, errors, edit }: EditorProps & { 
                 <Checkbox
                   checked={item.is_sample}
                   onCheckedChange={(on) => setItem(index, { is_sample: on === true })}
-                  className="size-5 rounded-md"
+                  className="size-5 rounded-[0.4rem]"
                 />
                 This is a sample, not a real listing
               </label>

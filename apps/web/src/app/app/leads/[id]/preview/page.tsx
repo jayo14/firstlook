@@ -1,8 +1,9 @@
 "use client";
 
+import { cn } from "cn";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AiRewrite } from "@/components/app/ai-rewrite";
@@ -42,6 +43,7 @@ export default function PreviewStep() {
 
 function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; preview: Preview }) {
   const { drafts, edit, setTemplate, discard } = useDrafts();
+  const [showPhone, setShowPhone] = useState(false);
   const save = useSavePreview(lead.id);
   const action = usePreviewAction(lead.id);
   const draft = drafts[lead.id] ?? toDraft(preview);
@@ -138,7 +140,7 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
         <ItemFields template={draft.template_key} content={content} errors={errors} edit={change} />
       </div>
 
-      <div className="flex flex-col gap-6 xl:sticky xl:top-8">
+      <div className="flex flex-col gap-6 max-xl:order-first xl:sticky xl:top-8">
         <div className="flex flex-col gap-5 rounded-[2rem] bg-card p-6">
           <div>
             <p aria-live="polite" className="text-lg font-medium">
@@ -179,7 +181,19 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
           </div>
           <LiveSwitch lead={lead} preview={preview} blocked={busy || unsaved} />
         </div>
-        <PhoneFrame width={330} label="Live preview" className="h-[38rem] self-center">
+        <Button
+          variant="secondary"
+          className="xl:hidden"
+          aria-expanded={showPhone}
+          onClick={() => setShowPhone(!showPhone)}
+        >
+          {showPhone ? "Hide the page" : "See the page"}
+        </Button>
+        <PhoneFrame
+          width={330}
+          label="Live preview"
+          className={cn("h-[38rem] self-center", !showPhone && "max-xl:hidden")}
+        >
           <PreviewPage
             embedded
             template={draft.template_key}

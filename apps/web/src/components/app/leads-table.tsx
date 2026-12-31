@@ -34,7 +34,7 @@ const columns = [
     header: "Last pitched",
     cell: ({ getValue }) => {
       const value = getValue();
-      return value ? <span className="first-letter:uppercase">{daysAgo(value)}</span> : "Not yet";
+      return value ? <span className="inline-block first-letter:uppercase">{daysAgo(value)}</span> : "Not yet";
     },
   }),
 ];

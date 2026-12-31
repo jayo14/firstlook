@@ -53,7 +53,7 @@ export default function CheckPage() {
                       id={key}
                       checked={checks[key]}
                       onCheckedChange={(on) => toggle(key, on === true)}
-                      className="size-6 rounded-lg [&_svg]:size-4"
+                      className="size-6 rounded-[0.5rem] [&_svg]:size-4"
                     />
                     <span>
                       <span className="block text-lg font-medium">{label}</span>

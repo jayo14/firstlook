@@ -42,7 +42,7 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
           <li key={check.key} className="flex items-center gap-4 rounded-2xl p-3.5">
             <span
               className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-lg",
+                "flex size-6 shrink-0 items-center justify-center rounded-[0.5rem]",
                 index < 3 ? "bg-primary text-primary-foreground" : "ring-1 ring-input ring-inset",
               )}
             >
