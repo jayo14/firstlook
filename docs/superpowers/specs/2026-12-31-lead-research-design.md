@@ -19,7 +19,6 @@ This is also the "Researcher" in the idea of a mostly autonomous FirstLook, so i
 
 - Researching whole areas, or on a schedule. That belongs to the autonomy work.
 - Redesigned previews. Kept facts only fill empty fields of today's preview.
-- Reading Facebook. Firecrawl's documentation does not list it. The page is still found through search and linked. Reading screenshots of it comes with the previews step.
 - Google ratings and review text. Earlier decision: Google's terms do not allow storing them.
 - Anything behind a login.
 
@@ -78,9 +77,20 @@ Nothing changes on the lead until the person chooses. The four confirmation boxe
 1. **Search.** About five Google searches: the name with the area; the phone number in both formats; the name without the social and directory sites; and the name on Instagram and on Facebook.
 2. **Guess addresses.** Try likely names such as `royalhall.com.ng`, `.ng` and `.com`. This is free, and uses the safe checker that already exists.
 3. **Decide what is theirs.** A page counts when it shows the same phone number, or the same name and area. Rules decide the clear cases. AI judges the rest, and an unclear one stays "Not sure".
-4. **Read.** Their own site, Instagram and X, and up to two directory pages.
+4. **Read.** Their Facebook, Instagram and X pages, and up to two directory or booking pages. A website is read only when one turns up.
 5. **Pull out facts.** AI returns each fact with the exact words it came from. **The code then looks for those words in the page, and drops the fact if they are not there.** This does not depend on trusting the AI.
-6. **Collect photos.** Only from pages that count as theirs, up to 12. They are downloaded and cleaned like uploads, and stay private until kept.
+6. **Collect photos.** See below. They are downloaded and cleaned like uploads, and stay private until kept.
+
+### Where photos come from
+
+Most leads have no website, so photos have to come from elsewhere. Facebook matters most: of the 358 businesses in Ikorodu, 354 list a Facebook page and 2 list an Instagram name. In this order, up to 12:
+
+1. **Their Facebook page.** Firecrawl's documentation does not list Facebook, so the trial compares two ways: Google image results that come from their page, and a service that reads public Facebook pages.
+2. **Their Instagram and X pages.**
+3. **Their listing on directory and booking sites**, when the listing counts as theirs.
+4. **The person's own uploads**, such as photos saved from the page or sent by the owner.
+
+A photo is offered only when the page it is on counts as theirs. A general image search result is never offered by itself, because it is often another business. With no photos at all, the preview uses a design that does not need any.
 
 A fact is one of: service, price, opening hours, address, capacity, feature, or a short description. Names of staff and customers are not collected.
 
@@ -95,7 +105,7 @@ Settings, tab "AI", gets a second list called "Research tools", with the same te
 | Serper | 2,500 searches, once | about 5 |
 | Firecrawl | 1,000 credits a month | about 11. Instagram is 8, or 21 when its backup is used |
 
-- **One is enough.** Without Serper, Firecrawl does the searches. Without Firecrawl, FirstLook reads ordinary pages itself and skips Instagram and X.
+- **One is enough.** Without Serper, Firecrawl does the searches. Without Firecrawl, FirstLook reads ordinary pages itself and skips social pages.
 - A lead stops at 30 Firecrawl credits. An account can research 30 leads a day.
 - The page shows the credits left when the tool reports them, and what each run used.
 - Out of credit or refused: the run finishes with what it has, and says what was skipped.
@@ -104,7 +114,7 @@ Settings, tab "AI", gets a second list called "Research tools", with the same te
 
 - **Pages are data, never instructions.** Text on a page can try to steer the AI. The AI can only return facts in a fixed shape, and cannot open pages, send anything or change the lead.
 - **No reaching private machines.** FirstLook opens an address only through the existing checker, which allows public addresses only. Photos too, with a size limit.
-- **Rules of the sites.** Instagram's terms forbid automated collection, also through a service. The user was told and chose to go on. Runs are for leads the person picked, and every photo is approved by them.
+- **Rules of the sites.** Instagram's terms forbid automated collection, also through a service, and Facebook belongs to the same company. The user was told and chose to go on. Runs are for leads the person picked, and every photo is approved by them.
 - **Little is kept.** Page text is deleted when the run ends. The link, the quoted words and the date stay. Photos not kept are deleted after 7 days.
 - Deleting a lead deletes its research.
 
@@ -129,9 +139,10 @@ The job takes only a user id and a lead id, so a schedule can start it later. Th
 
 A short trial before the main build, because the documentation does not say:
 
-1. Does the Instagram reply include photo addresses we can download? If not, photos come from their own site and from uploads only.
-2. How often does the 8-credit Instagram answer work for small Nigerian businesses?
-3. Do free AI models judge "is this theirs?" well enough? If not, unclear cases go to the person more often.
+1. **Can we get photos from Facebook pages, and by which of the two ways?** Tried on 10 businesses. If neither works, photos depend on Instagram, listings and uploads, and the user is told before the main build starts.
+2. Does the Instagram reply include photo addresses we can download?
+3. How often does the 8-credit Instagram answer work for small Nigerian businesses?
+4. Do free AI models judge "is this theirs?" well enough? If not, unclear cases go to the person more often.
 
 ## Left to the builder
 
