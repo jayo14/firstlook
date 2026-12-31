@@ -509,6 +509,8 @@ class PublicPreview(BaseModel):
     business_name: str
     area: str
     phone: str | None
+    email: str | None
+    instagram_handle: str | None
     is_concept: bool
     opportunity: Opportunity
     maker: Maker | None

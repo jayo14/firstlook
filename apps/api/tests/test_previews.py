@@ -49,6 +49,17 @@ async def test_visitors_see_edits_only_after_publishing(ada: AsyncClient, anonym
     assert (await anonymous.get(page)).status_code == 404
 
 
+async def test_visitors_see_the_contact_details_of_the_business(ada: AsyncClient, anonymous: AsyncClient) -> None:
+    lead = await add_lead(ada, email="hello@royalhall.example", instagram_handle="royalhall")
+    preview = await publish_preview(ada, lead["id"])
+    body = (await anonymous.get(f"/public/previews/{preview['slug']}")).json()
+    assert (body["email"], body["instagram_handle"]) == ("hello@royalhall.example", "royalhall")
+
+    plain = await publish_preview(ada, (await add_lead(ada, business_name="Plain Hall", phone="0803 000 0015"))["id"])
+    body = (await anonymous.get(f"/public/previews/{plain['slug']}")).json()
+    assert (body["email"], body["instagram_handle"]) == (None, None)
+
+
 async def test_ai_lines_must_be_confirmed(ada: AsyncClient) -> None:
     lead = await add_lead(ada)
     preview = (await ada.post(f"/leads/{lead['id']}/preview")).json()

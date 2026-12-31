@@ -56,6 +56,8 @@ async def read_public_preview(slug: Slug, request: Request, db: Db) -> PublicPre
         business_name=lead.business_name,
         area=lead.area,
         phone=lead.phone,
+        email=lead.email,
+        instagram_handle=lead.instagram_handle,
         is_concept=preview.is_concept,
         opportunity=Opportunity(lead.opportunity),
         # Once the site belongs to the client, the person who made it is no longer shown.
