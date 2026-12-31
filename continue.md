@@ -1,6 +1,6 @@
 # Continue here
 
-Updated 2026-12-31. The upgraded FirstLook build is finished and committed. The roadmap and decisions are in `docs/plan.md`.
+Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The roadmap and decisions are in `docs/plan.md`.
 
 ## State
 
@@ -10,6 +10,10 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 2. **Lead research: design approved** (`docs/superpowers/specs/2026-12-31-lead-research-design.md`). The keys page for Firecrawl and Serper is built and tested. **Next: the trial, which waits for the user's keys in the local app.** `$S/trial.py <their email>` checks 10 businesses. Plan the main build after its result.
 3. Personal previews from that research, automatic first, with screenshots as an optional extra.
 4. Own template links, then email checks.
+
+**Idea still open: a mostly autonomous FirstLook.** The user wants to only call, approve and decide. Ten modules were proposed: Scout, Cleaner, Researcher, Analyst, Builder, Inspector, Writer, Planner, Watcher and Learner, with one approval desk. FirstLook prepares, and the person does everything an owner sees or hears. Nothing is designed yet. The open question is what a normal morning with it looks like, and whether calls or messages are the main route. Lead research is built so that a schedule can start it later.
+
+**Photos:** these leads have no website, so photos come mostly from Facebook. In Ikorodu, 354 of 358 businesses list a Facebook page and 2 list an Instagram name. The trial tests that first. If Firecrawl and Serper both fail, try a service that reads public Facebook pages before planning the main build.
 
 | Check | Result |
 | --- | --- |
@@ -23,13 +27,14 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 
 - A real key for each provider, and whether the free labels match what each account is charged.
 - A real Pxxl or Vercel deploy, and email through Resend.
-- Migrations `0003` and `0004` on a database that already has leads.
+- Migrations `0003` to `0005` on a database that already has leads.
 - Dragging on a real touch screen.
 
 ## Waiting for the user
 
-`main` is pushed to `github.com/jayo14/firstlook`. The user chose to keep it public.
-
+- **Keys for the trial.** Firecrawl and Serper, plus Groq or Gemini, added in Settings, tab "AI", at http://localhost:3100. Never in chat. Also the email they signed in with.
+- **Pushing.** `github.com/jayo14/firstlook` is public by the user's choice. Push only when the user says so. `git status -sb` shows what is not there yet.
+- **Before a deploy:** `KEY_ENCRYPTION_KEYS` must be set on the host. See `docs/deploy.md`.
 - The local test app and its data are deleted when the user says testing is done.
 
 ## Tell the user
@@ -44,6 +49,5 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 - `$S/stack.sh real start` runs the app. `$S/stack.sh e2e start` runs a separate one on 3200 for the browser tests, with stand-in AI.
 - Web on 3100, API on 8100, PostgreSQL on 55432, Redis on 56379. `. $S/env.sh` sets the variables.
 - Sign-in emails arrive in the test inbox at http://localhost:8025 (`python3 $S/inbox.py`). It keeps them in memory only.
-- Browser tests read links from the worker's log, so start the worker with `EMAIL_BACKEND=console` for them, the API with `AI_TEST_URL=http://127.0.0.1:8200`, and `node e2e/fake-ai.mjs`.
 - `$S/apitest.sh` runs the API tests with both logins at once, in about 30 seconds.
 - Browser tests: `SITE_URL=http://localhost:3200 E2E_MAIL_LOG=$S/worker-e2e.log E2E_BROWSER_CHANNEL=chrome pnpm test:e2e`
