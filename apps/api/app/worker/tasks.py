@@ -1,19 +1,30 @@
+import contextlib
 import logging
 import smtplib
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
+import duckdb
 import httpx
 from botocore.exceptions import BotoCoreError, ClientError
 from celery.exceptions import MaxRetriesExceededError, SoftTimeLimitExceeded
-from sqlalchemy import delete, text, update
+from redis import Redis
+from redis.exceptions import LockError
+from sqlalchemy import case, delete, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import worker_session
-from app.models import LoginToken, Photo, PhotoStatus, UserSession
+from app.models import Area, LoadStatus, LoginToken, Photo, PhotoStatus, Place, SiteState, UserSession
 from app.services.auth import issue_login_token
 from app.services.email import send_email
+from app.services.finder.overture import FoundPlace, read_places
+from app.services.finder.sites import check_site, network_works
 from app.services.images import BadImageError, all_keys, original_key, render_variants, variant_key
 from app.services.storage import get_storage
 from app.worker.celery_app import celery_app
@@ -21,6 +32,8 @@ from app.worker.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 _STUCK_AFTER = timedelta(minutes=15)
+_RECHECK_AFTER = timedelta(days=30)
+_MAX_SITES = 150
 
 
 @celery_app.task(
@@ -100,6 +113,87 @@ def delete_photo_files(photo_ids: list[str]) -> None:
     storage = get_storage()
     for photo_id in photo_ids:
         storage.delete(*all_keys(uuid.UUID(photo_id)))
+
+
+@celery_app.task(bind=True, name="firstlook.load_area", max_retries=20, soft_time_limit=280, time_limit=300)
+def load_area(self, area_id: str) -> None:  # type: ignore[no-untyped-def]
+    """Copy the businesses of one area from the open places dataset."""
+    area_uuid = uuid.UUID(area_id)
+    # Reading the dataset takes a few hundred megabytes, so only one area loads at a time.
+    lock = Redis.from_url(get_settings().redis_url).lock("finder:loading", timeout=310, blocking=False)
+    if not lock.acquire():
+        raise self.retry(countdown=5)
+    try:
+        with worker_session() as db:
+            area = db.get(Area, area_uuid)
+            if area is None or area.status != LoadStatus.LOADING:
+                return
+        places = read_places(area)
+        with worker_session() as db:
+            _save_places(db, places)
+            _finish_area(db, area_uuid, LoadStatus.READY)
+        logger.info("Loaded %d places for area %s", len(places), area_uuid)
+    except (duckdb.Error, httpx.HTTPError, KeyError, ValueError, SoftTimeLimitExceeded):
+        logger.exception("Could not load area %s", area_uuid)
+        with worker_session() as db:
+            _finish_area(db, area_uuid, LoadStatus.FAILED)
+    finally:
+        with contextlib.suppress(LockError):
+            lock.release()
+
+
+def _finish_area(db: Session, area_id: uuid.UUID, status: LoadStatus) -> None:
+    loaded_at = {"loaded_at": datetime.now(UTC)} if status is LoadStatus.READY else {}
+    db.execute(update(Area).where(Area.id == area_id).values(status=status.value, **loaded_at))
+    db.commit()
+
+
+def _save_places(db: Session, places: list[FoundPlace]) -> None:
+    now = datetime.now(UTC)
+    for start in range(0, len(places), 500):
+        batch = [asdict(place) | {"loaded_at": now} for place in places[start : start + 500]]
+        query = insert(Place).values(batch)
+        new: dict[str, Any] = {name: query.excluded[name] for name in batch[0] if name != "id"}
+        # A website that did not change keeps the result of its last check.
+        same_site = Place.website.is_not_distinct_from(query.excluded.website)
+        new["site_state"] = case((same_site, Place.site_state), else_=query.excluded.site_state)
+        new["site_checked_at"] = case((same_site, Place.site_checked_at), else_=None)
+        db.execute(query.on_conflict_do_update(index_elements=[Place.id], set_=new))
+    db.commit()
+
+
+@celery_app.task(name="firstlook.check_sites", soft_time_limit=280, time_limit=300)
+def check_sites(area_id: str, trade: str) -> None:
+    """Visit the unchecked websites of one kind of business in an area."""
+    old = datetime.now(UTC) - _RECHECK_AFTER
+    with worker_session() as db:
+        area = db.get(Area, uuid.UUID(area_id))
+        if area is None:
+            return
+        rows = db.execute(
+            select(Place.id, Place.website)
+            .where(
+                Place.lon.between(area.west, area.east),
+                Place.lat.between(area.south, area.north),
+                Place.trades.contains([trade]),
+                Place.website.is_not(None),
+                (Place.site_state == SiteState.UNCHECKED) | (Place.site_checked_at < old),
+            )
+            .order_by(Place.confidence.desc())
+            .limit(_MAX_SITES)
+        ).all()
+    if not rows or not network_works():
+        return
+    with ThreadPoolExecutor(max_workers=12) as pool, worker_session() as db:
+        checks = {pool.submit(check_site, website or ""): place_id for place_id, website in rows}
+        try:
+            for done in as_completed(checks):
+                values = {"site_state": done.result().value, "site_checked_at": datetime.now(UTC)}
+                db.execute(update(Place).where(Place.id == checks[done]).values(**values))
+                # Saved one by one, so people watching the search see results arrive.
+                db.commit()
+        except SoftTimeLimitExceeded:
+            pool.shutdown(wait=False, cancel_futures=True)
 
 
 @celery_app.task(name="firstlook.purge_expired")

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     storage_backend: Literal["local", "s3"] = "local"
     media_root: Path = Path("var/media")
+    # Where the data reader keeps its network extension. The container image fills it at build time.
+    duckdb_extension_dir: Path | None = None
     s3_bucket: str = ""
     s3_endpoint_url: str = ""
     s3_region: str = "auto"

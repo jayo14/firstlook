@@ -4,21 +4,35 @@ from phonenumbers import NumberParseException, PhoneNumberType
 _MOBILE_TYPES = {PhoneNumberType.MOBILE, PhoneNumberType.FIXED_LINE_OR_MOBILE}
 
 
-def normalise_phone(raw: str) -> str:
+def normalise_phone(raw: str, country: str = "NG") -> str:
     """Return the number as WhatsApp links need it: country code and digits, no plus sign.
 
-    Numbers without a country code are read as Nigerian. Raises ValueError with
-    a message for the person when the number cannot receive WhatsApp messages.
+    Numbers without a country code are read as numbers of the given country. Raises
+    ValueError with a message for the person when the number cannot be on WhatsApp.
     """
     value = raw.strip()
-    if value.startswith("234"):
+    code = str(phonenumbers.country_code_for_region(country))
+    if value.startswith(code) and len(value) > 10:
         value = f"+{value}"
     try:
-        number = phonenumbers.parse(value, "NG")
+        number = phonenumbers.parse(value, country)
     except NumberParseException as exc:
-        raise ValueError("Enter a phone number, like 0803 000 0000.") from exc
+        raise ValueError("Enter a phone number, with its country code if it is from another country.") from exc
     if not phonenumbers.is_valid_number(number):
-        raise ValueError("This number is not valid. A Nigerian mobile number has 11 digits.")
+        hint = " A Nigerian mobile number has 11 digits." if country == "NG" else ""
+        raise ValueError(f"This number is not valid.{hint}")
     if phonenumbers.number_type(number) not in _MOBILE_TYPES:
         raise ValueError("This looks like a landline. WhatsApp needs a mobile number.")
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164).removeprefix("+")
+
+
+def read_phone(raw: str, country: str) -> tuple[str, bool] | None:
+    """Read a number from open data. Returns it without the plus sign, and whether it can be a mobile."""
+    try:
+        number = phonenumbers.parse(raw, country)
+    except NumberParseException:
+        return None
+    if not phonenumbers.is_valid_number(number):
+        return None
+    is_mobile = phonenumbers.number_type(number) in _MOBILE_TYPES
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164).removeprefix("+"), is_mobile
