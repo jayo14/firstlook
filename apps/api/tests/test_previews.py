@@ -32,7 +32,7 @@ async def test_visitors_see_edits_only_after_publishing(ada: AsyncClient, anonym
     assert (await anonymous.get(page)).status_code == 404
 
     assert (await ada.post(f"/leads/{lead['id']}/preview/publish")).status_code == 200
-    assert (await ada.get(f"/leads/{lead['id']}")).json()["status"] == "DEMO_READY"
+    assert (await ada.get(f"/leads/{lead['id']}")).json()["status"] == "PREVIEW_READY"
     before = await anonymous.get(page)
     assert before.json()["is_concept"] is True
     assert "Private note" not in before.text and "ada@example.com" not in before.text
@@ -96,7 +96,7 @@ async def test_same_name_in_two_accounts_gets_two_links(ada: AsyncClient, ben: A
     assert first["slug"] != second["slug"] and second["slug"].startswith("royal-hall-ikorodu-")
 
 
-async def test_live_needs_a_deposit_and_follows_the_status(ada: AsyncClient, anonymous: AsyncClient) -> None:
+async def test_handover_needs_a_deposit_and_follows_the_status(ada: AsyncClient, anonymous: AsyncClient) -> None:
     lead_id = (await add_lead(ada))["id"]
     preview = await publish_preview(ada, lead_id)
 
@@ -104,14 +104,14 @@ async def test_live_needs_a_deposit_and_follows_the_status(ada: AsyncClient, ano
         return (await anonymous.get(f"/public/previews/{preview['slug']}")).json()["is_concept"]
 
     assert (await ada.post(f"/leads/{lead_id}/preview/live")).status_code == 409
-    assert (await ada.patch(f"/leads/{lead_id}", json={"status": "LIVE"})).status_code == 409
     await ada.patch(f"/leads/{lead_id}", json={"status": "DEPOSIT_PAID"})
     assert (await ada.post(f"/leads/{lead_id}/preview/live")).status_code == 200
     assert await is_concept() is False
-    assert (await ada.get(f"/leads/{lead_id}")).json()["status"] == "LIVE"
+    await ada.patch(f"/leads/{lead_id}", json={"status": "COMPLETED"})
+    assert await is_concept() is False
     assert (await ada.post(f"/leads/{lead_id}/preview/unpublish")).status_code == 409
 
-    await ada.patch(f"/leads/{lead_id}", json={"status": "DEPOSIT_PAID"})
+    await ada.patch(f"/leads/{lead_id}", json={"status": "REPLIED"})
     assert await is_concept() is True
     await ada.patch(f"/leads/{lead_id}", json={"status": "ARCHIVED"})
     assert (await anonymous.get(f"/public/previews/{preview['slug']}")).status_code == 404

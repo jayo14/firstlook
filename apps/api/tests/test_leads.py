@@ -2,7 +2,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.services.phone import normalise_phone
-from tests.conftest import add_lead, lead_body, publish_preview
+from tests.conftest import add_lead, lead_body, payment_body, publish_preview
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,7 @@ async def test_create_cleans_input(ada: AsyncClient) -> None:
     assert lead["business_name"] == "Royal Hall"
     assert lead["instagram_handle"] == "royal.hall"
     assert lead["existing_url"] == "https://www.royalhall.example"
-    assert lead["status"] == "NEW"
+    assert lead["status"] == "FOUND"
 
 
 @pytest.mark.parametrize(
@@ -47,7 +47,7 @@ async def test_create_cleans_input(ada: AsyncClient) -> None:
         {"existing_url": "javascript://x.com/%0aalert(1)"},
         {"instagram_handle": "not a handle"},
         {"user_id": "00000000-0000-0000-0000-000000000000"},
-        {"status": "LIVE"},
+        {"status": "NEW"},
     ],
 )
 async def test_bad_leads_are_refused(ada: AsyncClient, changes: dict[str, object]) -> None:
@@ -57,12 +57,14 @@ async def test_bad_leads_are_refused(ada: AsyncClient, changes: dict[str, object
 async def test_problems_are_written_for_people(ada: AsyncClient) -> None:
     body = lead_body(business_name=" ", area="x" * 61, niche="bakery", phone="12")
     del body["phone"]
+    del body["niche"]
+    body["opportunity"] = "none"
     fields = (await ada.post("/leads", json=body)).json()["error"]["fields"]
     assert fields == {
         "business_name": "This cannot be empty.",
         "area": "Use 60 characters or fewer.",
-        "niche": "Choose one of the options.",
-        "phone": "This is required.",
+        "niche": "This is required.",
+        "opportunity": "Choose one of the options.",
     }
 
 
@@ -90,7 +92,7 @@ async def test_filters_and_counts(ada: AsyncClient) -> None:
     assert await names(status="ARCHIVED") == ["Old Lead"]
     page = (await ada.get("/leads", params={"page_size": 1, "page": 2})).json()
     assert page["total"] == 2 and len(page["items"]) == 1
-    assert page["status_counts"]["NEW"] == 2 and page["status_counts"]["ARCHIVED"] == 1
+    assert page["status_counts"]["FOUND"] == 2 and page["status_counts"]["ARCHIVED"] == 1
 
 
 async def test_people_cannot_reach_each_others_leads(ada: AsyncClient, ben: AsyncClient) -> None:
@@ -109,8 +111,11 @@ async def test_people_cannot_reach_each_others_leads(ada: AsyncClient, ben: Asyn
         ben.post(f"{path}/preview/live"),
         ben.post(f"{path}/preview/concept"),
         ben.get(f"{path}/pitch"),
-        ben.post(f"{path}/pitches", json={"kind": "first"}),
+        ben.post(f"{path}/pitches", json={"kind": "first", "channel": "whatsapp"}),
         ben.delete(f"{path}/pitches/latest"),
+        ben.get(f"{path}/events"),
+        ben.put(f"{path}/follow-up", json={"at": None}),
+        ben.post(f"{path}/payments", json=payment_body()),
     ]
     for attempt in attempts:
         assert (await attempt).status_code == 404
@@ -121,7 +126,9 @@ async def test_people_cannot_reach_each_others_leads(ada: AsyncClient, ben: Asyn
 
 async def test_pitch_moves_the_lead_and_can_be_undone(ada: AsyncClient) -> None:
     lead_id = (await add_lead(ada))["id"]
-    assert (await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "first"})).status_code == 409
+    assert (
+        await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "first", "channel": "whatsapp"})
+    ).status_code == 409
     draft = (await ada.get(f"/leads/{lead_id}/pitch")).json()
     assert draft["preview_url"] is None and len(draft["missing_checks"]) == 4
 
@@ -130,17 +137,17 @@ async def test_pitch_moves_the_lead_and_can_be_undone(ada: AsyncClient) -> None:
     assert preview["url"] in draft["message"] and "Royal Hall" in draft["message"] and "Ada" in draft["message"]
     assert "[" not in draft["message"]
 
-    pitched = (await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "first"})).json()
-    assert pitched["status"] == "PITCHED" and pitched["last_pitched_at"]
+    pitched = (await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "first", "channel": "whatsapp"})).json()
+    assert pitched["status"] == "CONTACTED" and pitched["last_pitched_at"]
     undone = (await ada.delete(f"/leads/{lead_id}/pitches/latest")).json()
-    assert undone["status"] == "DEMO_READY" and undone["last_pitched_at"] is None
+    assert undone["status"] == "PREVIEW_READY" and undone["last_pitched_at"] is None
 
 
 async def test_follow_up_never_moves_a_lead_backwards(ada: AsyncClient) -> None:
     lead_id = (await add_lead(ada))["id"]
     await publish_preview(ada, lead_id)
     await ada.patch(f"/leads/{lead_id}", json={"status": "REPLIED"})
-    lead = (await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "follow_up"})).json()
+    lead = (await ada.post(f"/leads/{lead_id}/pitches", json={"kind": "follow_up", "channel": "whatsapp"})).json()
     assert lead["status"] == "REPLIED"
 
 
@@ -152,7 +159,7 @@ async def test_own_message_is_used_for_the_first_pitch(ada: AsyncClient) -> None
     first = (await ada.get(f"/leads/{lead_id}/pitch")).json()["message"]
     assert first == f"Call Ada on +2348030000001 about Royal Hall: {url}"
     assert (await ada.get(f"/leads/{lead_id}/pitch?kind=follow_up")).json()["message"] != first
-    assert (await ada.patch("/me", json={"pitch_template": None})).json()["pitch_template"].startswith("Good day")
+    assert (await ada.patch("/me", json={"pitch_template": None})).json()["pitch_template"] is None
 
 
 async def test_token_like_business_name_is_not_expanded(ada: AsyncClient) -> None:
@@ -192,4 +199,4 @@ async def test_dashboard_lists_what_to_do_next(ada: AsyncClient) -> None:
     board = (await ada.get("/dashboard")).json()
     assert [item["id"] for item in board["ready"]] == [ready]
     assert [item["id"] for item in board["calls"]] == [call]
-    assert board["follow_ups"] == [] and board["status_counts"]["DEMO_READY"] == 1
+    assert board["follow_ups_due"] == 0 and board["status_counts"]["PREVIEW_READY"] == 1

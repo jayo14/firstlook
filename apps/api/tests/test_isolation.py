@@ -15,7 +15,9 @@ from app.models import Lead, Photo, Preview
 from app.worker.tasks import purge_expired
 from tests.conftest import add_lead, photo_bytes, publish_preview
 
-TENANT_TABLES = ("leads", "photos", "previews", "pitches")
+TENANT_TABLES = (
+    "leads", "photos", "previews", "pitches", "lead_events", "preview_views", "payment_requests", "saved_searches",
+)  # fmt: skip
 
 
 async def test_every_tenant_table_forces_row_security() -> None:

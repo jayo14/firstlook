@@ -45,7 +45,7 @@ def _database() -> None:
 @pytest.fixture(autouse=True)
 async def _clean() -> None:
     async with get_async_engine().begin() as connection:
-        await connection.execute(text("truncate users, login_tokens cascade"))
+        await connection.execute(text("truncate users, login_tokens, areas, area_queries, places cascade"))
     await get_redis().flushdb()
 
 
@@ -105,6 +105,17 @@ def lead_body(**changes: object) -> dict[str, object]:
         "niche": "event_centre",
         "area": "Ikorodu",
         "phone": "0803 000 0014",
+        **changes,
+    }
+
+
+def payment_body(**changes: object) -> dict[str, object]:
+    return {
+        "client_name": "Royal Hall",
+        "scope": "One-page website",
+        "currency": "NGN",
+        "total": 150000,
+        "deposit_percent": 50,
         **changes,
     }
 
