@@ -3,6 +3,10 @@
 Every tenant table has row-level security. Policies compare the row with the
 transaction-local settings below, so a query that forgets its user filter
 returns nothing instead of another person's data.
+
+PostgreSQL does not apply row-level security to superusers, and hosts often
+give out a superuser login. In that case each transaction also switches to
+APP_ROLE, which has no such right. The migrations create it.
 """
 
 import uuid
@@ -17,7 +21,17 @@ from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
 
 from app.core.config import get_settings
 
-_SCOPE = text("select set_config('app.user_id', :user_id, true), set_config('app.public_slug', :slug, true)")
+APP_ROLE = "firstlook_app"
+
+_SCOPE = text(
+    f"""
+    select
+        set_config('app.user_id', :user_id, true),
+        set_config('app.public_slug', :slug, true),
+        set_config('role', case when rolsuper or rolbypassrls then '{APP_ROLE}' else 'none' end, true)
+    from pg_roles where rolname = session_user
+    """  # noqa: S608
+)
 
 # Transaction poolers such as PgBouncer cannot keep server-side prepared statements.
 _CONNECT_ARGS: dict[str, Any] = {"prepare_threshold": None}
