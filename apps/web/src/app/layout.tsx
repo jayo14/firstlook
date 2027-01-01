@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "FirstLook", template: "%s | FirstLook" },
   description:
-    "Find local businesses with no working website, show each one a live phone preview, and follow up until they pay.",
+    "Find local businesses with no working website, with the call script, the message and a live preview ready for each one.",
 };
 
 export const viewport: Viewport = { themeColor: "#f4f2ef" };

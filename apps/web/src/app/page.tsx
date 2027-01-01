@@ -74,8 +74,8 @@ export default function LandingPage() {
               Pitch with the website already made
             </h1>
             <p className="max-w-[42ch] text-xl leading-relaxed text-pretty text-muted-foreground">
-              FirstLook finds local businesses with no working website. You show each one a live preview on their phone,
-              then follow up until they pay.
+              FirstLook finds local businesses with no working website, and prepares the call script, the message and a
+              live preview. You make the call and press send.
             </p>
             <div>
               <StartButton>Find your first lead</StartButton>

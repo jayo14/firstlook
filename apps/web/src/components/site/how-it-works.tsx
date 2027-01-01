@@ -72,23 +72,28 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
     ),
   },
   {
-    title: "Send it yourself",
-    text: "WhatsApp, Instagram or email opens with the message ready. You read it and press send. There is no bulk sending.",
+    title: "Make the call",
+    text: "Every lead has a script to call with and a first message to send. Both start with their problem and one question, not with you. When they say something you did not expect, describe it, and the AI you connected writes your answer.",
     panel: (
-      <div className="flex w-full flex-col gap-3">
-        <div className="rounded-3xl rounded-bl-md bg-card p-5 leading-relaxed">
-          I noticed Tola&apos;s Kitchen in Yaba has no working website, so I made a preview you can open on your phone.
-          <span className="mt-2 block font-medium text-primary">firstlook.app/p/tolas-kitchen-yaba</span>
+      <div className="flex w-full flex-col gap-2.5">
+        <div className="rounded-3xl bg-card p-5 leading-relaxed">
+          <p className="text-sm font-medium text-primary">Say this</p>
+          <p className="mt-2 text-lg">
+            I came across Tola&apos;s Kitchen while looking at businesses in Yaba, and I could not find a website for
+            it. Is that something you have thought about?
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">Then stop talking. Let them answer.</p>
         </div>
-        <span className="self-start rounded-full bg-primary px-6 py-3 font-medium text-primary-foreground">
-          Open WhatsApp
-        </span>
+        <div className="grid grid-cols-2 gap-2 text-center font-medium">
+          <span className="rounded-full bg-primary px-4 py-3 text-primary-foreground">Interested</span>
+          <span className="rounded-full bg-card px-4 py-3">No answer</span>
+        </div>
       </div>
     ),
   },
   {
     title: "Follow up and get paid",
-    text: "See when they open the preview. Reminders come after 3 and 7 days, and stop when they reply. When they say yes, send a payment request as a PDF. The money goes straight to you.",
+    text: "See when they open the preview. Reminders tell you who to call or message again, and stop when they reply. When they say yes, send a payment request as a PDF. The money goes straight to you.",
     panel: (
       <div className="flex w-full flex-col gap-2.5">
         <Row name="Tola's Kitchen" area="Opened the preview" note="Follow up today" />
