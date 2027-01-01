@@ -9,6 +9,7 @@ import logging
 import re
 import socket
 import ssl
+import time
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -19,6 +20,9 @@ logger = logging.getLogger(__name__)
 
 _MAX_REDIRECTS = 5
 _MAX_BYTES = 60_000
+_MAX_BYTES_TO_READ = 400_000
+# The timeout below is for each wait. A site that sends a little at a time needs a limit for the whole page.
+_MAX_SECONDS = 12
 _TIMEOUT = httpx.Timeout(8, connect=6)
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; FirstLookSiteCheck/1.0)",
@@ -51,7 +55,7 @@ def public_address(host: str, port: int) -> str:
     return str(sorted(addresses, key=lambda item: item.version)[0])
 
 
-def _fetch(client: httpx.Client, url: str) -> tuple[int, str | None, str]:
+def _fetch(client: httpx.Client, url: str, max_bytes: int = _MAX_BYTES) -> tuple[int, str | None, str]:
     """Return the status, where it redirects to, and the start of the page."""
     parts = urlsplit(url)
     host = parts.hostname or ""
@@ -65,9 +69,10 @@ def _fetch(client: httpx.Client, url: str) -> tuple[int, str | None, str]:
     response = client.send(request, stream=True)
     try:
         body = b""
+        end = time.monotonic() + _MAX_SECONDS
         for chunk in response.iter_bytes(8192):
             body += chunk
-            if len(body) >= _MAX_BYTES:
+            if len(body) >= max_bytes or time.monotonic() > end:
                 break
         return response.status_code, response.headers.get("location"), body.decode("utf-8", "replace")
     finally:
@@ -104,6 +109,24 @@ def check_site(website: str) -> SiteState:
                     continue
                 return state if url == secure or state is not SiteState.WORKING else SiteState.INSECURE
     return SiteState.BROKEN
+
+
+def read_site(host: str) -> tuple[str, str] | None:
+    """Open the front page of a host. Returns its final address and text, or None when there is no real page."""
+    with httpx.Client(timeout=_TIMEOUT, verify=ssl.create_default_context(), trust_env=False) as client:
+        for url in (f"https://{host}/", f"http://{host}/"):
+            try:
+                for _ in range(_MAX_REDIRECTS + 1):
+                    status, location, body = _fetch(client, url, _MAX_BYTES_TO_READ)
+                    if status in {301, 302, 303, 307, 308} and location:
+                        url = urljoin(url, location)
+                        continue
+                    return (url, body) if status < 400 and not _EMPTY_PAGE.search(body) else None
+            except UnsafeAddressError:
+                return None
+            except (httpx.HTTPError, httpx.InvalidURL, OSError, UnicodeError, ValueError):
+                continue
+    return None
 
 
 def network_works() -> bool:
