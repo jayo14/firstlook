@@ -139,7 +139,8 @@
 
 @keyframes darken {
   from {
-    color: #bdb5ab;
+    /* Light, but still readable at this size. */
+    color: #8a8075;
   }
 }
 

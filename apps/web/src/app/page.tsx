@@ -1,5 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
+import type { Metadata } from "next";
+import { Fragment } from "react";
 
 import laughingPhoto from "@/assets/photos/laughing.webp";
 import "@fontsource-variable/newsreader";
@@ -7,12 +8,18 @@ import "@fontsource-variable/newsreader/wght-italic.css";
 import { Faq } from "@/components/site/faq";
 import { Hero } from "@/components/site/hero";
 import { HowItWorks } from "@/components/site/how-it-works";
-import { Logo } from "@/components/site/logo";
+import { JsonLd } from "@/components/site/json-ld";
 import { PreviewRow } from "@/components/site/preview-row";
+import { QUESTIONS } from "@/components/site/questions";
+import { FooterLinks, SiteNav } from "@/components/site/site-nav";
 import { StartButton } from "@/components/site/start-button";
+import { WhatItIs } from "@/components/site/what-it-is";
 import { WhoPays } from "@/components/site/who-pays";
 import { WorksWith } from "@/components/site/works-with";
-import { Button } from "@/components/ui/button";
+import { homeSchema } from "@/lib/schema";
+import { HOME, pageMetadata } from "@/lib/site";
+
+export const metadata: Metadata = pageMetadata(HOME);
 
 const WORRY =
   "You look for clients all day. One already has a website. One cannot pay. And when the right one picks up, you do not know what to say.";
@@ -21,54 +28,29 @@ const HEADING =
   "max-w-[14ch] text-[clamp(2.9rem,6.2vw,6rem)] leading-[0.95] font-medium tracking-[-0.055em] text-balance";
 const SERIF = "font-serif font-normal tracking-[-0.04em] text-primary";
 
-const LINKS = [
-  { href: "#how", label: "How it works" },
-  { href: "#who", label: "Who it finds" },
-  { href: "#previews", label: "Previews" },
-  { href: "#price", label: "Price" },
-];
-
 export default function LandingPage() {
   return (
     <>
-      <header className="fixed inset-x-0 top-4 z-40 px-4">
-        <div className="mx-auto flex h-16 max-w-4xl items-center gap-8 rounded-full bg-[#faf8f5]/70 pr-2 pl-5 ring-1 ring-black/5 backdrop-blur-xl backdrop-saturate-150">
-          <Link href="/" aria-label="FirstLook home" className="flex items-center">
-            <Logo />
-          </Link>
-          <nav aria-label="Main" className="mr-auto hidden gap-7 text-[15px] md:flex">
-            {LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="py-3 transition-colors hover:text-primary">
-                {link.label}
-              </a>
-            ))}
-          </nav>
-          <Button
-            asChild
-            variant="ghost"
-            className="mr-0 ml-auto h-12 bg-foreground px-6 text-background hover:bg-foreground/85 hover:text-background md:ml-0"
-          >
-            <Link href="/sign-in">Sign in</Link>
-          </Button>
-        </div>
-      </header>
+      <JsonLd data={homeSchema(QUESTIONS)} />
+      <SiteNav />
 
       <main className="overflow-x-clip">
         <Hero />
         <WorksWith />
+        <WhatItIs />
 
         <section className="mx-auto max-w-6xl px-5 py-28 sm:px-10 sm:py-44">
           <p className="scroll-darken text-[clamp(2.1rem,5vw,4.5rem)] leading-[1.06] font-medium tracking-[-0.045em]">
             {WORRY.split(" ").map((word, index) => (
-              <span key={index} className="mr-[0.24em] inline-block">
-                {word}
-              </span>
+              <Fragment key={index}>
+                <span>{word}</span>{" "}
+              </Fragment>
             ))}
           </p>
         </section>
 
         <section id="how" className="mx-auto max-w-[88rem] scroll-mt-20 px-5 py-20 sm:px-10">
-          <h2 className="sr-only">How it works</h2>
+          <h2 className="sr-only">How does FirstLook work?</h2>
           <HowItWorks />
         </section>
 
@@ -101,12 +83,13 @@ export default function LandingPage() {
         </section>
 
         <section id="price" className="mx-auto max-w-[88rem] scroll-mt-16 px-5 py-24 sm:px-10">
+          <h2 className="sr-only">How much does FirstLook cost?</h2>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="flex flex-col justify-between gap-20 rounded-[2rem] bg-foreground p-8 text-background sm:p-12">
               <div className="flex flex-col gap-4">
-                <h2 className="text-[clamp(3rem,6vw,5.5rem)] leading-[0.95] font-medium tracking-[-0.05em]">
+                <h3 className="text-[clamp(3rem,6vw,5.5rem)] leading-[0.95] font-medium tracking-[-0.05em]">
                   Free for now
-                </h2>
+                </h3>
                 <p className="max-w-[38ch] text-lg leading-relaxed text-background/70">
                   Every feature on this page works today and costs nothing while we get started.
                 </p>
@@ -159,16 +142,7 @@ export default function LandingPage() {
               />
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-8 pt-8 text-[15px] text-background/70 sm:px-14">
-            <p>FirstLook, made in Lagos</p>
-            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 whitespace-nowrap sm:gap-x-6">
-              {LINKS.map((link) => (
-                <a key={link.href} href={link.href} className="py-2 transition-colors hover:text-background">
-                  {link.label}
-                </a>
-              ))}
-            </nav>
-          </div>
+          <FooterLinks className="px-8 pt-10 sm:px-14" />
           <p
             aria-hidden="true"
             className="-mb-[0.16em] px-6 pt-6 text-center text-[21.5vw] leading-[0.95] font-semibold tracking-[-0.07em] text-[#3a332e] select-none"

@@ -49,10 +49,10 @@ const STEPS: { title: string; text: string; ground: string; panel: ReactNode }[]
           </ul>
         </div>
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-card p-4">
-          <p className="font-medium">Busy and well rated</p>
-          <p className="inline-flex items-center gap-1.5 text-sm tabular-nums">
-            <StarIcon className="size-3.5 fill-current text-primary" /> 4.6 from 132
+          <p className="inline-flex items-center gap-2 font-medium">
+            <StarIcon className="size-4 fill-current text-primary" /> Google rating
           </p>
+          <p className="text-sm text-muted-foreground">Read from Google Maps</p>
         </div>
       </div>
     ),

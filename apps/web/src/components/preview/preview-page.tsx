@@ -156,10 +156,20 @@ function Photo({
   );
 }
 
-function Section({ title, heading, children }: { title: string; heading: string; children: ReactNode }) {
+function Section({
+  title,
+  heading,
+  as: Title,
+  children,
+}: {
+  title: string;
+  heading: string;
+  as: "h2" | "p";
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-5">
-      <h2 className={cn("text-[1.7rem] leading-[1.1] @3xl:text-4xl", heading)}>{title}</h2>
+      <Title className={cn("text-[1.7rem] leading-[1.1] @3xl:text-4xl", heading)}>{title}</Title>
       {children}
     </section>
   );
@@ -179,6 +189,8 @@ export function PreviewPage({
 }: PreviewPageProps) {
   const { action, features, items, about, heading } = TEMPLATES[template];
   const Headline = embedded ? "p" : "h1";
+  const Title = embedded ? "p" : "h2";
+  const ItemTitle = embedded ? "p" : "h3";
   const Main = embedded ? "div" : "main";
   const accent = ACCENT_COLORS[content.accent];
   const contact = contactFor({ phone, email, instagram });
@@ -244,7 +256,7 @@ export function PreviewPage({
         </div>
 
         {highlights.length > 0 && (
-          <Section title={features} heading={heading}>
+          <Section title={features} heading={heading} as={Title}>
             <ul className="grid gap-x-10 @2xl:grid-cols-2">
               {highlights.map((feature) => (
                 <li key={feature} className="border-t border-[#e7e2dc] py-4 text-[1.05rem]">
@@ -256,12 +268,12 @@ export function PreviewPage({
         )}
 
         {content.items.length > 0 && (
-          <Section title={items} heading={heading}>
+          <Section title={items} heading={heading} as={Title}>
             <ul className="grid gap-3 @2xl:grid-cols-2">
               {content.items.map((item, index) => (
                 <li key={`${index}-${item.name}`} className="flex flex-col gap-1.5 rounded-2xl bg-(--soft) p-5">
                   <div className="flex items-baseline justify-between gap-4">
-                    <h3 className="text-[1.1rem] leading-snug font-semibold">{item.name}</h3>
+                    <ItemTitle className="text-[1.1rem] leading-snug font-semibold">{item.name}</ItemTitle>
                     {item.price && <p className="shrink-0 font-semibold text-(--solid)">{item.price}</p>}
                   </div>
                   {item.detail && <p className="text-[#5c554f]">{item.detail}</p>}
@@ -290,7 +302,7 @@ export function PreviewPage({
         )}
 
         {content.about && (
-          <Section title={about} heading={heading}>
+          <Section title={about} heading={heading} as={Title}>
             <p className="max-w-[60ch] text-[1.05rem] leading-relaxed whitespace-pre-line text-[#4a443f]">
               {content.about}
             </p>
@@ -299,7 +311,7 @@ export function PreviewPage({
 
         <section className="flex flex-col gap-6 rounded-[1.75rem] bg-(--solid) p-7 text-white @3xl:flex-row @3xl:items-end @3xl:justify-between @3xl:p-12">
           <div className="flex flex-col gap-3">
-            <h2 className={cn("text-3xl leading-[1.08] @3xl:text-5xl", heading)}>Find us in {area}</h2>
+            <Title className={cn("text-3xl leading-[1.08] @3xl:text-5xl", heading)}>Find us in {area}</Title>
             {content.address && <p className="text-white/85">{content.address}</p>}
             {content.hours && <p className="text-white/85">{content.hours}</p>}
           </div>

@@ -1,4 +1,4 @@
-import { PhoneIcon, StarIcon } from "lucide-react";
+import { PhoneIcon } from "lucide-react";
 import Image from "next/image";
 
 import callPhoto from "@/assets/photos/call.webp";
@@ -28,7 +28,8 @@ export function Hero() {
             src={callPhoto}
             alt="A man at a desk on a phone call, writing notes beside an open laptop"
             fill
-            priority
+            preload
+            fetchPriority="high"
             placeholder="blur"
             sizes="100vw"
             className="object-cover object-[46%_30%]"
@@ -36,6 +37,7 @@ export function Hero() {
         </div>
         <div
           aria-hidden="true"
+          data-nosnippet=""
           className="absolute inset-4 flex items-end sm:inset-8 lg:inset-12 lg:items-start lg:justify-end"
         >
           <div className="absolute bottom-0 left-0 hidden w-80 rounded-3xl bg-[#faf8f5] p-5 shadow-float lg:block">
@@ -43,16 +45,14 @@ export function Hero() {
             <p className="mt-1 text-sm text-muted-foreground">Private school in Ikeja</p>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-medium">
               <span className="rounded-full bg-[#f3e1d7] px-3 py-1 text-[#74300f]">No website</span>
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <StarIcon className="size-3.5 fill-current text-primary" /> 4.6 from 132 reviews
-              </span>
+              <span className="rounded-full bg-secondary px-3 py-1">Phone number listed</span>
             </div>
           </div>
           <div className="w-full rounded-3xl bg-[#faf8f5] p-5 shadow-float sm:w-[25rem] sm:p-6">
             <p className="text-sm font-medium text-primary">Say this</p>
             <p className="mt-2 text-[1.05rem] leading-relaxed text-pretty">
-              I saw Adunni Heights School on Google. 132 people have reviewed it, and the rating is 4.6, but I could not
-              find a website for it. Is that something you have thought about?
+              I came across Adunni Heights School while looking at businesses in Ikeja, and I could not find a website
+              for it. Is that something you have thought about?
             </p>
             <div className="mt-4 flex gap-2 text-sm font-medium">
               <span className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-primary-foreground">

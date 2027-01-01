@@ -18,6 +18,8 @@ export function PreviewRow() {
       {SHOWN.map(({ niche, rise }) => (
         <li
           key={niche}
+          // Invented businesses, so search results should not quote them.
+          data-nosnippet=""
           className="scroll-rise flex shrink-0 snap-center flex-col items-center gap-5"
           style={{ "--rise": rise } as CSSProperties}
         >

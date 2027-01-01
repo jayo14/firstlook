@@ -19,9 +19,9 @@ export function WorksWith() {
       <p className="max-w-[30ch] text-lg leading-snug text-pretty">
         Opens WhatsApp, Instagram, Facebook or email with your message written. Uses your own keys.
       </p>
-      <ul className="grid grid-cols-2 gap-x-8 gap-y-4 sm:flex sm:flex-wrap">
+      <ul className="grid grid-cols-2 gap-x-8 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-6">
         {SERVICES.map(({ id, name }) => (
-          <li key={id} className="flex items-center gap-3 text-lg font-medium">
+          <li key={id} className="flex items-center gap-2.5 font-medium 2xl:text-lg">
             <ProviderLogo id={id} className="size-10 rounded-xl" />
             {name}
           </li>

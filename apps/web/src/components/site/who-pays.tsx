@@ -29,13 +29,13 @@ const SCENES: { photo: StaticImageData; alt: string; position: string; niche: Ni
 /** The same groups, kinds and questions that people get in the app. */
 export function WhoPays() {
   return (
-    <Tabs defaultValue={TRADE_GROUPS[0].label} className="gap-8">
+    <Tabs defaultValue="group-0" className="gap-8">
       <TabsList className="h-12! w-full [scrollbar-width:none] justify-start gap-1 overflow-x-auto rounded-full bg-transparent p-0 sm:w-fit">
-        {TRADE_GROUPS.map(({ label }) => (
+        {TRADE_GROUPS.map(({ label }, index) => (
           <TabsTrigger
             key={label}
-            value={label}
-            className="h-full flex-none rounded-full px-5 text-base shadow-none data-[state=active]:bg-foreground data-[state=active]:text-background"
+            value={`group-${index}`}
+            className="h-full flex-none rounded-full px-5 text-base text-foreground/80 shadow-none data-[state=active]:bg-foreground data-[state=active]:text-background"
           >
             {label}
           </TabsTrigger>
@@ -44,7 +44,13 @@ export function WhoPays() {
       {TRADE_GROUPS.map(({ label, trades }, index) => {
         const { photo, alt, position, niche } = SCENES[index];
         return (
-          <TabsContent key={label} value={label} className="animate-in duration-500 fade-in">
+          <TabsContent
+            key={label}
+            value={`group-${index}`}
+            // Closed tabs stay in the HTML, so every kind of business can be read by search engines.
+            forceMount
+            className="animate-in duration-500 fade-in data-[state=inactive]:hidden"
+          >
             <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
               <div className="relative h-80 overflow-hidden rounded-[2rem] sm:h-[30rem] lg:h-[38rem]">
                 <Image

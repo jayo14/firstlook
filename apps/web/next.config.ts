@@ -5,7 +5,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The optimiser may only resize the images that ship with the site.
-  images: { localPatterns: [{ pathname: "/_next/static/media/**", search: "" }] },
+  images: {
+    formats: ["image/avif", "image/webp"],
+    localPatterns: [{ pathname: "/_next/static/media/**", search: "" }],
+  },
   turbopack: {
     rules: {
       "*.css": {

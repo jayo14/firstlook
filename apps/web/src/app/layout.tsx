@@ -7,6 +7,7 @@ import { connection } from "next/server";
 
 import { Toaster } from "@/components/ui/sonner";
 import { siteUrl } from "@/lib/env";
+import { HOME } from "@/lib/site";
 
 const host = localFont({
   src: "../../node_modules/@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2",
@@ -17,8 +18,7 @@ const host = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "FirstLook", template: "%s | FirstLook" },
-  description:
-    "Find local businesses with no working website, with the call script, the message and a live preview ready for each one.",
+  description: HOME.description,
 };
 
 export const viewport: Viewport = { themeColor: "#f4f2ef" };

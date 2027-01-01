@@ -37,11 +37,23 @@ function AccordionTrigger({ className, children, ...props }: React.ComponentProp
   );
 }
 
-function AccordionContent({ className, children, ...props }: React.ComponentProps<typeof AccordionPrimitive.Content>) {
+function AccordionContent({
+  className,
+  children,
+  keepInPage = false,
+  ...props
+}: React.ComponentProps<typeof AccordionPrimitive.Content> & {
+  /** Keeps closed answers in the HTML, so search engines and in-page search can read them. */
+  keepInPage?: boolean;
+}) {
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"
-      className="overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+      forceMount={keepInPage || undefined}
+      className={cn(
+        "overflow-hidden text-sm data-[state=open]:animate-accordion-down",
+        keepInPage ? "data-[state=closed]:hidden" : "data-[state=closed]:animate-accordion-up",
+      )}
       {...props}
     >
       <div className={cn("pt-0 pb-4", className)}>{children}</div>
