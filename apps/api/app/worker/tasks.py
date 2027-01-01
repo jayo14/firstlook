@@ -27,7 +27,7 @@ from app.services.ai.providers import STALE_AFTER, open_key
 from app.services.ai.registry import PROVIDERS
 from app.services.auth import issue_login_token
 from app.services.email import send_email
-from app.services.finder.overture import FoundPlace, read_places
+from app.services.finder.overture import FoundPlace, read_places, site_from_email
 from app.services.finder.sites import check_site, network_works
 from app.services.images import BadImageError, all_keys, original_key, render_variants, variant_key
 from app.services.storage import get_storage
@@ -158,8 +158,8 @@ def _save_places(db: Session, places: list[FoundPlace]) -> None:
         batch = [asdict(place) | {"loaded_at": now} for place in places[start : start + 500]]
         query = insert(Place).values(batch)
         new: dict[str, Any] = {name: query.excluded[name] for name in batch[0] if name != "id"}
-        # A website that did not change keeps the result of its last check.
-        same_site = Place.website.is_not_distinct_from(query.excluded.website)
+        # A website that was checked and did not change keeps its result.
+        same_site = Place.website.is_not_distinct_from(query.excluded.website) & Place.site_checked_at.is_not(None)
         new["site_state"] = case((same_site, Place.site_state), else_=query.excluded.site_state)
         new["site_checked_at"] = case((same_site, Place.site_checked_at), else_=None)
         db.execute(query.on_conflict_do_update(index_elements=[Place.id], set_=new))
@@ -175,12 +175,11 @@ def check_sites(area_id: str, trade: str) -> None:
         if area is None:
             return
         rows = db.execute(
-            select(Place.id, Place.website)
+            select(Place.id, Place.website, Place.email, Place.facebook_url, Place.instagram_handle)
             .where(
                 Place.lon.between(area.west, area.east),
                 Place.lat.between(area.south, area.north),
                 Place.trades.contains([trade]),
-                Place.website.is_not(None),
                 (Place.site_state == SiteState.UNCHECKED) | (Place.site_checked_at < old),
             )
             .order_by(Place.confidence.desc())
@@ -189,11 +188,18 @@ def check_sites(area_id: str, trade: str) -> None:
     if not rows or not network_works():
         return
     with ThreadPoolExecutor(max_workers=12) as pool, worker_session() as db:
-        checks = {pool.submit(check_site, website or ""): place_id for place_id, website in rows}
+        checks = {pool.submit(check_site, row.website or site_from_email(row.email) or ""): row for row in rows}
         try:
             for done in as_completed(checks):
-                values = {"site_state": done.result().value, "site_checked_at": datetime.now(UTC)}
-                db.execute(update(Place).where(Place.id == checks[done]).values(**values))
+                row, state = checks[done], done.result()
+                values: dict[str, Any] = {"site_checked_at": datetime.now(UTC)}
+                if row.website is None:
+                    # The address was only a guess from the email, so a dead one means there is no website.
+                    if state in {SiteState.WORKING, SiteState.INSECURE}:
+                        values["website"] = site_from_email(row.email)
+                    else:
+                        state = SiteState.SOCIAL if row.facebook_url or row.instagram_handle else SiteState.NONE
+                db.execute(update(Place).where(Place.id == row.id).values(**values, site_state=state.value))
                 # Saved one by one, so people watching the search see results arrive.
                 db.commit()
         except SoftTimeLimitExceeded:

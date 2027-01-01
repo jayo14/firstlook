@@ -27,8 +27,13 @@ _NOT_A_WEBSITE = (
     "facebook.com", "fb.com", "fb.me", "instagram.com", "twitter.com", "x.com", "tiktok.com", "youtube.com",
     "linkedin.com", "wa.me", "whatsapp.com", "t.me", "linktr.ee", "beacons.ai", "bio.link", "business.site",
     "google.com", "goo.gl", "g.page", "booking.com", "airbnb.com", "tripadvisor.com", "hotels.ng", "jiji.ng",
-    "jumia.com.ng", "wixsite.com/website",
+    "jumia.com.ng", "wixsite.com/website", "tr.ee", "heygoldie.com", "cac.gov.ng",
 )  # fmt: skip
+# Free email services. People also type these into the website box by mistake.
+_FREE_EMAIL = re.compile(
+    r"(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|mail|email|gmx|zoho|proton|protonmail)"
+    r"\.(com|net|me|eu|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})"
+)
 
 
 @dataclass(frozen=True)
@@ -51,11 +56,18 @@ class FoundPlace:
 
 def is_own_website(url: str) -> bool:
     host_and_path = re.sub(r"^https?://(www\.|m\.|web\.)?", "", url.lower())
-    host = host_and_path.split("/")[0].split(":")[0]
-    return not any(
+    host = host_and_path.split("/")[0].split("@")[-1].split(":")[0]
+    return not _FREE_EMAIL.fullmatch(host) and not any(
         host_and_path.startswith(name) if "/" in name else host == name or host.endswith(f".{name}")
         for name in _NOT_A_WEBSITE
     )
+
+
+def site_from_email(email: str | None) -> str | None:
+    """The website an address such as info@royalhall.ng suggests. It may not exist, so it must be checked."""
+    domain = (email or "").rpartition("@")[2].lower()
+    url = f"http://{domain}/"
+    return url if domain and is_own_website(url) else None
 
 
 def _data_files(area: Area) -> list[str]:
@@ -129,7 +141,7 @@ def _to_place(row: tuple[Any, ...], country: str) -> FoundPlace | None:
     email = next((str(item).lower() for item in emails or [] if _EMAIL.fullmatch(str(item))), None)
     if not (phone or email or facebook or instagram):
         return None
-    state = SiteState.UNCHECKED if website else SiteState.SOCIAL if links else SiteState.NONE
+    state = SiteState.UNCHECKED if website or site_from_email(email) else SiteState.SOCIAL if links else SiteState.NONE
     return FoundPlace(
         id=str(place_id),
         name=" ".join(str(name).split())[:80],

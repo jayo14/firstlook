@@ -1,5 +1,6 @@
 import socket
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -35,7 +36,9 @@ def test_records_are_cleaned() -> None:
         True,
         "hi@royal.example",
     )
-    assert place.trades == ["event_centres"] and place.site_state == "social" and place.address == "1 Lagos Rd, Ikorodu"
+    assert (
+        place.trades == ["event_centres"] and place.site_state == "unchecked" and place.address == "1 Lagos Rd, Ikorodu"
+    )
 
 
 @pytest.mark.parametrize(
@@ -47,11 +50,32 @@ def test_records_are_cleaned() -> None:
         (["https://royalhall.example"], "unchecked"),
         (["https://notfacebook.com"], "unchecked"),
         (["javascript:alert(1)"], "social"),
+        (["http://gmail.com/"], "social"),
+        (["http://gmail.com/royal@gmail.com"], "social"),
+        (["http://royal@yahoo.com"], "social"),
+        (["https://tr.ee/royal"], "social"),
+        (["https://www.cac.gov.ng/"], "social"),
     ],
 )
 def test_social_pages_do_not_count_as_a_website(websites: list[str], state: str) -> None:
-    place = read(websites=websites)
+    place = read(websites=websites, emails=None)
     assert place is not None and place.site_state == state
+
+
+@pytest.mark.parametrize(
+    ("email", "site"),
+    [
+        ("info@royalhall.ng", "http://royalhall.ng/"),
+        ("royal@gmail.com", None),
+        ("royal@yahoo.co.uk", None),
+        ("royal@email.com", None),
+        (None, None),
+    ],
+)
+def test_an_email_can_point_to_a_website(email: str | None, site: str | None) -> None:
+    place = read(emails=[email] if email else None)
+    assert place is not None and overture.site_from_email(place.email) == site
+    assert (place.website, place.site_state) == (None, "unchecked" if site else "social")
 
 
 def test_records_nobody_can_use_are_dropped() -> None:
@@ -132,7 +156,7 @@ def test_site_states(monkeypatch: pytest.MonkeyPatch, pages: dict[str, Any], sta
 def ikorodu(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
     """An area that loads three businesses: one without a website, one broken, one working."""
     rows = [
-        read(),
+        read(emails=["royal@gmail.com"]),
         read(id="p2", name="Broken Hall", phones=["08030000015"], websites=["https://broken.example"]),
         read(id="p3", name="Working Hall", phones=["08030000016"], websites=["https://working.example"]),
         read(id="p4", name="Far Hall", phones=["08030000017"], lon=9.0),
@@ -182,6 +206,44 @@ async def test_search_save_and_dedupe(ada: AsyncClient, ben: AsyncClient, ikorod
     await ada.post(f"/finder/areas/{ikorodu}/load")
     with worker_session() as db:
         assert db.get_one(Place, "p2").site_state == "broken"
+
+
+async def test_a_business_with_a_website_cannot_be_saved(ada: AsyncClient, ikorodu: uuid.UUID) -> None:
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    body = {"place_id": "p3", "trade": "event_centres", "area_id": str(ikorodu)}
+    early = await ada.post("/finder/leads", json=body)
+    assert early.status_code == 409 and "still being checked" in early.text
+    await ada.post("/finder/sites/check", params={"area_id": str(ikorodu), "trade": "event_centres"})
+    late = await ada.post("/finder/leads", json=body)
+    assert late.status_code == 409 and "has a working website" in late.text
+
+
+async def test_websites_behind_emails_are_found(
+    ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [
+        read(id="m1", name="Hidden Site", phones=["08030000021"], emails=["hi@hidden.example"]),
+        read(id="m2", name="Mail Only", phones=["08030000022"], emails=["hi@mailonly.example"]),
+        read(id="m3", name="No Pages", phones=["08030000023"], emails=["hi@nopages.example"], socials=None),
+    ]
+    monkeypatch.setattr(tasks, "read_places", lambda _: [row for row in rows if row])
+    monkeypatch.setattr(
+        tasks, "check_site", lambda url: SiteState.WORKING if url == "http://hidden.example/" else SiteState.BROKEN
+    )
+    # A record loaded before emails were looked at is checked after the next load.
+    with worker_session() as db:
+        tasks._save_places(db, [replace(row, site_state="social") for row in rows if row])
+    params = {"area_id": str(ikorodu), "trade": "event_centres"}
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    assert (await ada.get("/finder/places", params=params)).json()["checking"] == 3
+    await ada.post("/finder/sites/check", params=params)
+    found = (await ada.get("/finder/places", params=params)).json()
+    assert found["counts"] == {"no_website": 2, "broken_website": 0, "has_website": 1}
+    with worker_session() as db:
+        states = {
+            key: (db.get_one(Place, key).site_state, db.get_one(Place, key).website) for key in ("m1", "m2", "m3")
+        }
+    assert states == {"m1": ("working", "http://hidden.example/"), "m2": ("social", None), "m3": ("none", None)}
 
 
 async def test_a_failed_load_can_be_tried_again(
