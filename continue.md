@@ -4,7 +4,11 @@ Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The 
 
 ## State
 
-**Newest change, 2027-01-01: only businesses that need a website can be saved as leads.** Before, saving one from the "Has a website" tab labelled it "No website". Email services, short links and the company register no longer count as a website, and a business email such as `info@name.ng` is checked for a website. In Ikorodu, 268 of 358 have no website, 45 have a broken one, 5 an insecure one and 40 a working one. 
+**Newest change, 2027-01-01: the search covers 14 kinds of business that can pay, and shows Google ratings.** Salons, barbers, spas and restaurants are out. The research and the numbers are in `docs/kinds-of-business.md`. Ratings use the person's Serper key at 3 credits each (`services/finder/ratings.py`): with a button on the search, and when a lead is saved, together with the top three places nearby. Businesses with many good reviews come first. Saving a lead can now cost up to 8 credits. Google Maps also names websites, so those are checked too. **Serper's Maps search has never been tried with a real key.** Migration `0010` removes saved searches for the dropped kinds and makes every area load again.
+
+From the ReviewGap and webdesign.so notes the user pasted, not built: an opportunity score, stale or unanswered reviews, a before and after for old websites, review QR codes, review widgets and monthly client reports.
+
+**Earlier the same day: only businesses that need a website can be saved as leads.** Before, saving one from the "Has a website" tab labelled it "No website". Email services, short links and the company register no longer count as a website, and a business email such as `info@name.ng` is checked for a website. In Ikorodu, 268 of 358 have no website, 45 have a broken one, 5 an insecure one and 40 a working one. 
 
 **FirstLook looks for missing websites itself.** `services/finder/search.py` tries the email's domain and likely addresses made from the name. This runs in the background after a search, and again when a lead is saved. `services/finder/verify.py` then searches Google if the person has a Serper key, which costs up to 2 searches for each business and is remembered for 30 days. When Google shows nothing, "No working website" is ticked for them. In a sample of 60 Ikorodu businesses listed without a website, 5 had one, Domino's among them. Of 34 known sites that load, names alone found 8, and many of the rest are on free hosts. The Google step is tested with stand-in answers only, never with a real key. Leads added by hand or by CSV are checked when their Check step is first opened, and the page shows what was found.
 
@@ -12,7 +16,7 @@ Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The 
 
 **The landing page text matches the product again** (2027-01-01): five steps, the website search, and where keys are kept.
 
-**Searching every kind of business at once** is possible with "All kinds" in the Find leads list. There are 8 kinds, set in `apps/api/app/services/finder/trades.py`. Adding one also needs a new read of each area.
+**Searching every kind of business at once** is possible with "All kinds" in the Find leads list. There are 14 kinds, set in `apps/api/app/services/finder/trades.py`. Adding one also needs a new read of each area.
 
 **The user tests on the live app.** Pxxl deploys `main` from GitHub, last seen at `a27d0c4`. The local app was stopped and its database `firstlook_next` was deleted on 2027-01-01, at the user's request. Databases for the automated tests are still there.
 
@@ -38,7 +42,7 @@ Not built yet: finding new businesses on a schedule, so a fresh list waits every
 
 | Check | Result |
 | --- | --- |
-| API tests, plain and superuser login | 273 passed on each |
+| API tests, plain and superuser login | 282 passed on each |
 | API ruff, mypy, dependency audit | clean |
 | Web types, eslint, format, build, audit | clean |
 | Browser tests | 8 passed with `--workers=2`. With more at once, clicks timed out on this machine |
@@ -47,7 +51,7 @@ Not built yet: finding new businesses on a schedule, so a fresh list waits every
 ## Not proven yet
 
 - A real key for each provider, and whether the free labels match what each account is charged.
-- Migrations `0003` to `0009` on a database that already has leads.
+- Migrations `0003` to `0009` (`0010` was tried on a small one) on a database that already has leads.
 - Dragging on a real touch screen.
 
 ## Waiting for the user
