@@ -302,6 +302,8 @@ class LeadOut(Output):
     instagram_handle: str | None
     facebook_url: str | None
     existing_url: str | None
+    found_website: str | None
+    site_checked_at: datetime | None
     status: LeadStatus
     opportunity: Opportunity
     source: LeadSource

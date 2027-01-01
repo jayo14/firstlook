@@ -12,6 +12,7 @@ from app.models import Area, Place, ServiceKey, SiteState
 from app.services.finder import areas, overture, search, sites, verify
 from app.services.research.tools import ToolFailure
 from app.worker import tasks
+from tests.conftest import add_lead
 
 
 def dataset_row(**changes: Any) -> tuple[Any, ...]:
@@ -342,6 +343,40 @@ def test_googles_box_about_the_business_is_trusted(monkeypatch: pytest.MonkeyPat
     box = {"title": "Domino's Pizza", "website": "https://dominos.example/ng"}
     assert verify._pick(DOMINOS, [{"knowledgeGraph": box}]) == (SiteState.WORKING, "https://dominos.example/ng")
     assert verify._pick(DOMINOS, [{"knowledgeGraph": {**box, "title": "Pizza Hut"}}]) is None
+
+
+async def test_leads_added_by_hand_are_checked_too(
+    ada: AsyncClient, ben: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    google = Google(monkeypatch)
+    monkeypatch.setattr(search, "check_site", lambda _: SiteState.BROKEN)
+    await add_serper_key(ada)
+    lead = await add_lead(ada, business_name="Royal Hall", area="Ikorodu", phone="08030000014")
+    path = f"/leads/{lead['id']}"
+    assert lead["site_checked_at"] is None
+    assert (await ben.post(f"{path}/website")).status_code == 404
+
+    clear = (await ada.post(f"{path}/website")).json()
+    assert clear["site_checked_at"] and clear["found_website"] is None and clear["verification_checks"]["no_site"]
+
+    google.answer = {"organic": [{"link": "https://royalhall.example/about", "title": "Royal"}]}
+    found = (await ada.post(f"{path}/website")).json()
+    assert found["found_website"] == "https://royalhall.example/" and not found["verification_checks"]["no_site"]
+
+    # New details make the old answer worthless.
+    changed = (await ada.patch(path, json={"business_name": "Royal Hall Two"})).json()
+    assert changed["site_checked_at"] is None and changed["found_website"] is None
+
+
+async def test_a_lead_search_that_fails_says_nothing(ada: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: Any) -> None:
+        raise search.SearchUnavailableError
+
+    monkeypatch.setattr(search, "guess_website", fail)
+    monkeypatch.setattr(search, "check_site", lambda _: SiteState.BROKEN)
+    lead = await add_lead(ada)
+    assert (await ada.post(f"/leads/{lead['id']}/website")).status_code == 503
+    assert (await ada.get(f"/leads/{lead['id']}")).json()["site_checked_at"] is None
 
 
 async def test_without_a_key_the_person_still_confirms(ada: AsyncClient, ikorodu: uuid.UUID) -> None:

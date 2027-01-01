@@ -187,6 +187,7 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         currency=user.currency,
         # Google was searched and showed no working website, so the person does not have to look again.
         verification_checks={"no_site": True} if searched else {},
+        site_checked_at=place.site_checked_at,
         notes="\n".join(
             line
             for line in (

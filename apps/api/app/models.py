@@ -235,6 +235,9 @@ class Lead(Base):
     instagram_handle: Mapped[str | None]
     facebook_url: Mapped[str | None]
     existing_url: Mapped[str | None]
+    # A website that loads, which FirstLook found itself. The person decides whether it is theirs.
+    found_website: Mapped[str | None]
+    site_checked_at: Mapped[datetime | None]
     status: Mapped[str] = mapped_column(server_default=LeadStatus.FOUND.value)
     opportunity: Mapped[str] = mapped_column(server_default=Opportunity.NO_WEBSITE.value)
     source: Mapped[str] = mapped_column(server_default=LeadSource.MANUAL.value)

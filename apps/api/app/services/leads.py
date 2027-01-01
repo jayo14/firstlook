@@ -76,6 +76,9 @@ async def update_lead(db: AsyncSession, user: User, lead_id: uuid.UUID, data: Le
     status = changes.pop("status", None)
     for name, value in changes.items():
         setattr(lead, name, value)
+    if changes.keys() & {"business_name", "area", "phone", "email", "existing_url"}:
+        # The last website check was about other details.
+        lead.site_checked_at, lead.found_website = None, None
     if changes.keys() & {"phone", "email", "instagram_handle", "facebook_url"}:
         require_contact(lead)
     if status is not None and status != lead.status:

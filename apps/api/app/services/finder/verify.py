@@ -11,7 +11,8 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Place, ServiceKey, SiteState
+from app.core.errors import AppError
+from app.models import Lead, Place, ServiceKey, SiteState, User
 from app.services.finder.overture import is_own_website
 from app.services.finder.search import (
     Business,
@@ -24,6 +25,7 @@ from app.services.finder.search import (
     same_name,
 )
 from app.services.finder.sites import check_site
+from app.services.leads import get_lead
 from app.services.research.tools import TOOLS, ToolFailure, open_tool_key, search_google
 
 logger = logging.getLogger(__name__)
@@ -118,3 +120,30 @@ async def verify_place(db: AsyncSession, user_id: uuid.UUID, country: str, place
     if place.site_state == SiteState.WORKING:
         return False
     return await _google(db, user_id, country, place, area)
+
+
+async def verify_lead(db: AsyncSession, user: User, lead_id: uuid.UUID) -> Lead:
+    """The same check for a lead added by hand or from a file. It reports, and the person decides."""
+    lead = await get_lead(db, user.id, lead_id)
+    # Never saved. It only carries the details the check needs.
+    place = Place(
+        id=str(lead.id), name=lead.business_name, phone=lead.phone, email=lead.email, address=lead.area,
+        website=lead.existing_url, facebook_url=lead.facebook_url, instagram_handle=lead.instagram_handle,
+        site_state=SiteState.UNCHECKED.value,
+    )  # fmt: skip
+    searched = await verify_place(db, user.id, user.country, place, lead.area)
+    if place.site_state == SiteState.UNCHECKED:
+        raise AppError(503, "unavailable", "Could not check for a website. Try again in a minute.")
+
+    lead = await get_lead(db, user.id, lead_id, lock=True)
+    is_up = place.site_state in {SiteState.WORKING, SiteState.INSECURE}
+    # An old website that loads without a secure connection is already known to be the reason for the lead.
+    known = place.site_state == SiteState.INSECURE and place.website == lead.existing_url
+    lead.found_website = place.website if is_up and not known else None
+    lead.site_checked_at = datetime.now(UTC)
+    if lead.found_website:
+        lead.verification_checks = {**lead.verification_checks, "no_site": False}
+    elif searched:
+        lead.verification_checks = {**lead.verification_checks, "no_site": True}
+    await db.commit()
+    return lead

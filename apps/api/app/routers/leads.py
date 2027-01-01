@@ -35,6 +35,7 @@ from app.schemas import (
 )
 from app.services import leads as service
 from app.services.events import advance, log, schedule_after_message
+from app.services.finder.verify import verify_lead
 from app.services.jobs import enqueue
 from app.services.pitch import missing_checks, write_message
 from app.services.previews import preview_url
@@ -84,6 +85,13 @@ async def list_leads(
         areas=list(areas),
         status_counts=await service.count_by_status(db, user.id),
     )
+
+
+@router.post("/{lead_id}/website")
+async def look_for_website(lead_id: uuid.UUID, user: CurrentUser, db: Db) -> LeadOut:
+    """Look for a working website of this business, wherever the lead came from."""
+    await enforce_limit("lead-website", str(user.id), limit=120, window_seconds=3600)
+    return LeadOut.model_validate(await verify_lead(db, user, lead_id))
 
 
 @router.post("", status_code=201)
