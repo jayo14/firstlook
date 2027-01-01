@@ -2,18 +2,18 @@
 
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models import Lead, Place, ServiceKey, SiteState, User
+from app.models import Lead, Niche, Place, SiteState, User
 from app.services.finder.overture import is_own_website
+from app.services.finder.ratings import is_fresh, open_serper, rate_places, spend, top_nearby
 from app.services.finder.search import (
     Business,
     SearchUnavailableError,
@@ -25,12 +25,12 @@ from app.services.finder.search import (
     same_name,
 )
 from app.services.finder.sites import check_site
+from app.services.finder.trades import SEARCHES
 from app.services.leads import get_lead
-from app.services.research.tools import TOOLS, ToolFailure, open_tool_key, search_google
+from app.services.research.tools import TOOLS, ToolFailure, search_google
 
 logger = logging.getLogger(__name__)
 
-_SEARCH_AGAIN_AFTER = timedelta(days=30)
 _MAX_PAGES = 4
 
 
@@ -72,16 +72,18 @@ def _looks_like(name: str, host: str) -> bool:
 
 async def _google(db: AsyncSession, user_id: uuid.UUID, country: str, place: Place, area: str) -> bool:
     """Search Google with the person's own Serper key. Returns whether the search finished."""
-    if place.searched_at and place.searched_at > datetime.now(UTC) - _SEARCH_AGAIN_AFTER:
+    opened = await open_serper(db, user_id)
+    if opened is None:
+        return is_fresh(place.searched_at)
+    row, key = opened
+    try:
+        # Google Maps comes first. It has the rating, and usually the website too.
+        await rate_places(db, row, key, country, [place], area)
+    except ToolFailure as failure:
+        if failure.refused:
+            return is_fresh(place.searched_at)
+    if place.site_state == SiteState.WORKING or is_fresh(place.searched_at):
         return True
-    row = await db.scalar(
-        select(ServiceKey).where(
-            ServiceKey.user_id == user_id, ServiceKey.tool == "serper", ServiceKey.refused.is_(False)
-        )
-    )
-    if row is None:
-        return False
-    key = open_tool_key(row)
     await db.commit()
     queries = [f"{place.name} {area}"]
     if place.phone:
@@ -96,8 +98,7 @@ async def _google(db: AsyncSession, user_id: uuid.UUID, country: str, place: Pla
         return False
     except httpx.HTTPError:
         return False
-    if row.credits_left is not None:
-        row.credits_left = max(row.credits_left - len(queries), 0)
+    spend(row, len(queries))
     place.searched_at = datetime.now(UTC)
     if found:
         place.site_state, place.website = found[0].value, found[1]
@@ -129,13 +130,18 @@ async def verify_lead(db: AsyncSession, user: User, lead_id: uuid.UUID) -> Lead:
     place = Place(
         id=str(lead.id), name=lead.business_name, phone=lead.phone, email=lead.email, address=lead.area,
         website=lead.existing_url, facebook_url=lead.facebook_url, instagram_handle=lead.instagram_handle,
-        site_state=SiteState.UNCHECKED.value,
+        site_state=SiteState.UNCHECKED.value, rating=lead.rating, reviews=lead.reviews, rated_at=lead.rated_at,
     )  # fmt: skip
     searched = await verify_place(db, user.id, user.country, place, lead.area)
     if place.site_state == SiteState.UNCHECKED:
         raise AppError(503, "unavailable", "Could not check for a website. Try again in a minute.")
 
+    kind = SEARCHES.get(Niche(lead.niche))
+    nearby = await top_nearby(db, user.id, user.country, place, kind, lead.area) if kind and place.rated_at else []
+
     lead = await get_lead(db, user.id, lead_id, lock=True)
+    lead.rating, lead.reviews, lead.rated_at = place.rating, place.reviews, place.rated_at
+    lead.nearby = nearby or lead.nearby
     is_up = place.site_state in {SiteState.WORKING, SiteState.INSECURE}
     # An old website that loads without a secure connection is already known to be the reason for the lead.
     known = place.site_state == SiteState.INSECURE and place.website == lead.existing_url

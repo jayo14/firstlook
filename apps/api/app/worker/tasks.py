@@ -21,13 +21,25 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import worker_session
-from app.models import AiProvider, Area, LoadStatus, LoginToken, Photo, PhotoStatus, Place, SiteState, UserSession
+from app.models import (
+    AiProvider,
+    Area,
+    LoadStatus,
+    LoginToken,
+    Photo,
+    PhotoStatus,
+    Place,
+    SiteState,
+    TopPlaces,
+    UserSession,
+)
 from app.services.ai.client import AiFailure, list_models
 from app.services.ai.providers import STALE_AFTER, open_key
 from app.services.ai.registry import PROVIDERS
 from app.services.auth import issue_login_token
 from app.services.email import send_email
 from app.services.finder.overture import FoundPlace, read_places
+from app.services.finder.ratings import KEEP_FOR
 from app.services.finder.search import SearchUnavailableError, examine, new_client
 from app.services.finder.sites import network_works
 from app.services.finder.trades import ALL_TRADES
@@ -218,6 +230,10 @@ def purge_expired() -> None:
     with worker_session() as db:
         db.execute(delete(LoginToken).where(LoginToken.expires_at < now))
         db.execute(delete(UserSession).where(UserSession.expires_at < now))
+        # Google's numbers are only borrowed, so they are forgotten after a month.
+        old = now - KEEP_FOR
+        db.execute(delete(TopPlaces).where(TopPlaces.checked_at < old))
+        db.execute(update(Place).where(Place.rated_at < old).values(rating=None, reviews=None, rated_at=None))
         # Row-level security hides other people's photos. This setting opens
         # them to this job, which may only mark them as failed.
         db.execute(text("select set_config('app.job', 'cleanup', true)"))

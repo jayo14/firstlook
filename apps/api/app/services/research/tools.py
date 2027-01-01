@@ -88,14 +88,12 @@ async def check_key(tool: Tool, key: SecretStr) -> int | None:
     return max(int(left), 0) if isinstance(left, int | float) and abs(left) < 2**31 else None
 
 
-async def search_google(tool: Tool, key: SecretStr, query: str, country: str) -> dict[str, Any]:
-    """One Google search through Serper. Raises ToolFailure when there is no proper answer."""
+async def _ask_serper(tool: Tool, key: SecretStr, path: str, question: dict[str, Any]) -> dict[str, Any]:
+    """One question to Serper. Raises ToolFailure when there is no proper answer."""
     try:
         async with asyncio.timeout(_TEST_SECONDS), new_client() as client:
             response = await client.post(
-                f"{tool.address}/search",
-                headers=tool.header(key.get_secret_value()),
-                json={"q": query, "gl": country.lower(), "num": 10},
+                f"{tool.address}{path}", headers=tool.header(key.get_secret_value()), json=question
             )
         body = response.json() if response.status_code == 200 else None
     except (httpx.HTTPError, TimeoutError, ValueError):
@@ -103,6 +101,20 @@ async def search_google(tool: Tool, key: SecretStr, query: str, country: str) ->
     if not isinstance(body, dict):
         raise ToolFailure(refused=response.status_code in tool.refusals)
     return body
+
+
+async def search_google(tool: Tool, key: SecretStr, query: str, country: str) -> dict[str, Any]:
+    """One Google search. It costs 1 credit."""
+    return await _ask_serper(tool, key, "/search", {"q": query, "gl": country.lower(), "num": 10})
+
+
+MAPS_CREDITS = 3
+
+
+async def search_maps(tool: Tool, key: SecretStr, query: str, near: tuple[float, float] | None) -> dict[str, Any]:
+    """One Google Maps search, which is the one that shows ratings. It costs MAPS_CREDITS."""
+    position = {"ll": f"@{near[0]:.6f},{near[1]:.6f},15z"} if near else {}
+    return await _ask_serper(tool, key, "/maps", {"q": query, **position})
 
 
 def _owner(user_id: uuid.UUID, tool: str) -> str:

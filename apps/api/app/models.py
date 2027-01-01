@@ -43,6 +43,12 @@ class Niche(StrEnum):
     SALON_FOOD = "salon_food"
     CLINIC_SPA = "clinic_spa"
     HOTEL_SHORTLET = "hotel_shortlet"
+    SCHOOL = "school"
+    PROFESSIONAL = "professional"
+    CONTRACTOR = "contractor"
+    FURNITURE = "furniture"
+    LOGISTICS = "logistics"
+    TRAVEL = "travel"
 
 
 class Opportunity(StrEnum):
@@ -249,6 +255,12 @@ class Lead(Base):
     # A website that loads, which FirstLook found itself. The person decides whether it is theirs.
     found_website: Mapped[str | None]
     site_checked_at: Mapped[datetime | None]
+    # What Google showed on `rated_at`. Without a listing both are None.
+    rating: Mapped[Decimal | None] = mapped_column(Numeric(2, 1))
+    reviews: Mapped[int | None]
+    rated_at: Mapped[datetime | None]
+    # The first places of the same kind that Google shows in the area, with their numbers.
+    nearby: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     status: Mapped[str] = mapped_column(server_default=LeadStatus.FOUND.value)
     opportunity: Mapped[str] = mapped_column(server_default=Opportunity.NO_WEBSITE.value)
     source: Mapped[str] = mapped_column(server_default=LeadSource.MANUAL.value)
@@ -472,7 +484,21 @@ class Place(Base):
     site_checked_at: Mapped[datetime | None]
     # When Google was last searched for it.
     searched_at: Mapped[datetime | None]
+    # What Google Maps showed on `rated_at`. Without a listing both are None.
+    rating: Mapped[Decimal | None] = mapped_column(Numeric(2, 1))
+    reviews: Mapped[int | None]
+    rated_at: Mapped[datetime | None]
     loaded_at: Mapped[datetime] = _created_at()
+
+
+class TopPlaces(Base):
+    """What Google Maps shows first for one kind of business in one area. Kept for a month."""
+
+    __tablename__ = "top_places"
+
+    query: Mapped[str] = mapped_column(primary_key=True)
+    places: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    checked_at: Mapped[datetime] = _created_at()
 
 
 class AiProvider(Base):

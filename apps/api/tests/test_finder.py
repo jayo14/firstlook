@@ -1,6 +1,7 @@
 import socket
 import uuid
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -8,8 +9,8 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.db import worker_session
-from app.models import Area, Place, ServiceKey, SiteState
-from app.services.finder import areas, overture, search, sites, verify
+from app.models import Area, Lead, Place, ServiceKey, SiteState, TopPlaces
+from app.services.finder import areas, overture, ratings, search, sites, trades, verify
 from app.services.research.tools import ToolFailure
 from app.worker import tasks
 from tests.conftest import add_lead
@@ -285,10 +286,14 @@ class Google:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.answer: dict[str, Any] | Exception = {}
         self.queries: list[str] = []
+        self.listings: list[dict[str, Any]] = []
+        self.maps: list[str] = []
         self.pages = {"royalhall.example": ("https://royalhall.example/", "Call 0803 000 0014")}
         monkeypatch.setattr(verify, "search_google", self.search)
-        monkeypatch.setattr(verify, "open_tool_key", lambda _: None)
-        monkeypatch.setattr(verify, "check_site", lambda _: SiteState.WORKING)
+        monkeypatch.setattr(ratings, "search_maps", self.search_maps)
+        monkeypatch.setattr(ratings, "open_tool_key", lambda _: None)
+        for module in (verify, ratings):
+            monkeypatch.setattr(module, "check_site", lambda _: SiteState.WORKING)
         monkeypatch.setattr(search, "read_site", self.pages.get)
 
     async def search(self, _tool: Any, _key: Any, query: str, _country: str) -> dict[str, Any]:
@@ -296,6 +301,20 @@ class Google:
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
+
+    async def search_maps(self, _tool: Any, _key: Any, query: str, _near: Any) -> dict[str, Any]:
+        self.maps.append(query)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return {"places": self.listings}
+
+
+ROYAL = {"title": "Royal Hall & Events", "address": "1 Lagos Rd, Ikorodu, Lagos", "phoneNumber": "0803 000 0014",
+         "latitude": 6.6, "longitude": 3.5, "rating": 4.5, "ratingCount": 132}  # fmt: skip
+
+
+def rival(number: int, **changes: Any) -> dict[str, Any]:
+    return {"title": f"Rival {number}", "address": "Ikorodu", "rating": 4.8, "ratingCount": 200 + number, **changes}
 
 
 async def add_serper_key(client: AsyncClient) -> None:
@@ -328,14 +347,16 @@ async def test_google_has_the_last_word(
     body = {"place_id": "p1", "trade": "event_centres", "area_id": str(ikorodu)}
     saved = await ada.post("/finder/leads", json=body)
     assert saved.status_code == status
-    assert google.queries[0] == "Royal Hall Ikorodu"
+    assert google.maps[0] == "Royal Hall, Ikorodu, Nigeria"
+    if not (isinstance(answer, ToolFailure) and answer.refused):
+        assert google.queries[0] == "Royal Hall Ikorodu"
     if ticked is not None:
         assert saved.json()["verification_checks"]["no_site"] is ticked
     if ticked:
         # The answer is remembered, so a second save costs no credits.
-        before = len(google.queries)
+        before = (len(google.queries), len(google.maps))
         await ada.post("/finder/leads", json=body)
-        assert before == 2 and len(google.queries) == before
+        assert before == (2, 2) and (len(google.queries), len(google.maps)) == before
 
 
 def test_googles_box_about_the_business_is_trusted(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -416,7 +437,11 @@ async def test_websites_behind_emails_are_found(
 async def test_all_kinds_are_searched_checked_and_saved_together(
     ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    kinds = {"h1": ("hotel", "hotel"), "s1": ("beauty_salon", "beauty_salon"), "e1": ("event_venue", "event_venue")}
+    kinds = {
+        "h1": ("hotel", "hotel"),
+        "s1": ("attorney_or_law_firm", "attorney_or_law_firm"),
+        "e1": ("event_venue", "event_venue"),
+    }
     rows = [
         read(id=key, name=key, phones=[f"0803000003{n}"], basic=basic, primary=primary,
              emails=None, websites=[f"https://{key}.example"] if key != "h1" else None)
@@ -491,3 +516,102 @@ def test_website_checks_do_not_hold_up_sign_in_emails() -> None:
     router = tasks.celery_app.amqp.router
     queues = {name: router.route({}, f"firstlook.{name}")["queue"].name for name in ("check_sites", "send_login_link")}
     assert queues == {"check_sites": "websites", "send_login_link": "celery"}
+
+
+async def test_ratings_come_with_the_lead_and_the_places_nearby(
+    ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    google = Google(monkeypatch)
+    # Another business is never the match, and the business itself is not one of the places around it.
+    google.listings = [rival(1), ROYAL, rival(2), rival(3, rating=None), rival(4, address="Abuja"), rival(5), rival(6)]
+    await add_serper_key(ada)
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    lead = (
+        await ada.post("/finder/leads", json={"place_id": "p1", "trade": "event_centres", "area_id": str(ikorodu)})
+    ).json()
+    assert (lead["rating"], lead["reviews"]) == (4.5, 132) and lead["rated_at"]
+    assert [item["name"] for item in lead["nearby"]] == ["Rival 1", "Rival 2", "Rival 5"]
+    assert google.maps == ["Royal Hall, Ikorodu, Nigeria", "event centres in Ikorodu, Nigeria"]
+
+    opener = (await ada.get(f"/leads/{lead['id']}/pitch", params={"kind": "opener"})).json()["message"]
+    assert "It has 4.5 stars from 132 reviews, but I could not find a website for it." in opener
+    await ada.patch(f"/leads/{lead['id']}", json={"opportunity": "few_reviews"})
+    opener = (await ada.get(f"/leads/{lead['id']}/pitch", params={"kind": "opener"})).json()["message"]
+    assert "It has 132 reviews, and the top places nearby have 201 to 205." in opener
+
+    # Old numbers are not repeated, and new details make them worthless.
+    user_id = uuid.UUID((await ada.get("/me")).json()["id"])
+    with worker_session(user_id) as db:
+        db.get_one(Lead, uuid.UUID(lead["id"])).rated_at = datetime.now(UTC) - timedelta(days=31)
+        db.commit()
+    opener = (await ada.get(f"/leads/{lead['id']}/pitch", params={"kind": "opener"})).json()["message"]
+    assert "132" not in opener
+    changed = (await ada.patch(f"/leads/{lead['id']}", json={"area": "Yaba"})).json()
+    assert changed["rating"] is None and changed["nearby"] == []
+
+
+async def test_ratings_of_one_page(ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> None:
+    google = Google(monkeypatch)
+    google.listings = [ROYAL]
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    body = {"area_id": str(ikorodu), "place_ids": ["p1", "p2"]}
+    assert (await ada.post("/finder/ratings", json=body)).json()["error"]["code"] == "no_serper"
+    await add_serper_key(ada)
+    assert (await ada.post("/finder/ratings", json=body)).json() == {"found": 1, "total": 2}
+    assert next(tool["key"]["credits_left"] for tool in (await ada.get("/research/tools")).json() if tool["key"]) == 94
+    # Both answers are remembered, also the one that found nothing.
+    assert (await ada.post("/finder/ratings", json=body)).json() == {"found": 1, "total": 2} and len(google.maps) == 2
+    params = {"area_id": str(ikorodu), "trade": "event_centres"}
+    place = (await ada.get("/finder/places", params=params)).json()["items"][0]
+    assert (place["name"], place["rating"], place["reviews"]) == ("Royal Hall", 4.5, 132)
+
+    # A website that Google Maps names takes the business off the list.
+    with worker_session() as db:
+        db.get_one(Place, "p1").rated_at = None
+        db.commit()
+    google.listings = [{**ROYAL, "website": "https://royal.example/"}]
+    await ada.post("/finder/ratings", json=body)
+    with worker_session() as db:
+        place_row = db.get_one(Place, "p1")
+        assert (place_row.site_state, place_row.website) == ("working", "https://royal.example/")
+        place_row.rated_at = datetime.now(UTC) - timedelta(days=31)
+        db.add(TopPlaces(query="old", places=[], checked_at=place_row.rated_at))
+        db.commit()
+    tasks.purge_expired()
+    with worker_session() as db:
+        assert db.get_one(Place, "p1").reviews is None and db.get(TopPlaces, "old") is None
+
+
+async def test_a_refused_key_is_not_used_again(
+    ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    Google(monkeypatch).answer = ToolFailure(refused=True)
+    await add_serper_key(ada)
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    body = {"area_id": str(ikorodu), "place_ids": ["p1"]}
+    first, second = [(await ada.post("/finder/ratings", json=body)).json()["error"]["code"] for _ in range(2)]
+    assert (first, second) == ("ratings_failed", "no_serper")
+
+
+@pytest.mark.parametrize(
+    ("changes", "found"),
+    [
+        ({}, True),
+        ({"phoneNumber": "0803 999 9999", "title": "Royal Hall"}, True),
+        ({"phoneNumber": None, "title": "Royal Hall", "latitude": 6.7}, False),
+        ({"phoneNumber": None, "title": "Regal Hall"}, False),
+        ({"rating": "many", "ratingCount": None}, True),
+    ],
+)
+def test_which_listing_is_theirs(changes: dict[str, Any], found: bool) -> None:
+    place = Place(name="Royal Hall", phone="2348030000014", lat=6.6, lon=3.5)
+    listings = ratings.read_listings({"places": [{**ROYAL, **changes}]}, "NG")
+    assert (ratings.find_listing(place, listings, "Ikorodu") is not None) is found
+
+
+def test_only_kinds_that_can_pay() -> None:
+    assert read(basic="barber", primary="barber") is None
+    assert read(basic="school", primary="private_school", name="Ikorodu Senior Secondary School") is None
+    school = read(basic="school", primary="private_school", name="Greenfield Academy")
+    assert school is not None and school.trades == ["schools"]
+    assert all(trade.search and trade.categories for trade in trades.TRADES.values())

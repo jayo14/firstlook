@@ -14,7 +14,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.models import Area, SiteState
-from app.services.finder.trades import TRADES, trades_for
+from app.services.finder.trades import TRADES, is_public_body, trades_for
 from app.services.phone import read_phone
 
 logger = logging.getLogger(__name__)
@@ -127,7 +127,7 @@ def read_places(area: Area) -> list[FoundPlace]:
 def _to_place(row: tuple[Any, ...], country: str) -> FoundPlace | None:
     (place_id, name, basic, primary, alternates, phones, websites, socials, emails, street, locality, confidence, lon, lat) = row  # fmt: skip  # noqa: E501
     trades = trades_for(basic, primary) or trades_for(*(alternates or []))
-    if not trades:
+    if not trades or is_public_body(str(name)):
         return None
     numbers = [found for raw in phones or [] if (found := read_phone(str(raw), country))]
     # A number that can be on WhatsApp is worth more than the first one listed.

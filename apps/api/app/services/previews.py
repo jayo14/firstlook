@@ -45,6 +45,24 @@ def starter_content(lead: Lead) -> PreviewContent:
         case Niche.SALON_FOOD:
             headline, line = f"Your spot in {area}", "Send a message on WhatsApp to order or book."
             about = f"{name} is in {area}. Send a message to order or book a time."
+        case Niche.SCHOOL:
+            headline, line = f"Learning in {area}", "Ask about admission, fees and dates on WhatsApp."
+            about = f"{name} is in {area}. Send a message to ask about admission or arrange a visit."
+        case Niche.PROFESSIONAL:
+            headline, line = f"Talk to us in {area}", "Tell us what you need and book a time."
+            about = f"{name} is in {area}. Send a message to book a meeting."
+        case Niche.CONTRACTOR:
+            headline, line = f"Plan your project in {area}", "Tell us about the work and ask for a quote."
+            about = f"{name} is in {area}. Send a message to describe the work or book a site visit."
+        case Niche.FURNITURE:
+            headline, line = f"See it in {area}", "Ask what is available, or tell us what you want made."
+            about = f"{name} is in {area}. Send a message to ask about a piece or a room."
+        case Niche.LOGISTICS:
+            headline, line = f"Send it from {area}", "Tell us what it is and where it goes, and ask for a quote."
+            about = f"{name} is in {area}. Send a message to ask about a delivery."
+        case Niche.TRAVEL:
+            headline, line = f"Plan your trip from {area}", "Send your dates and where you want to go."
+            about = f"{name} is in {area}. Send a message to plan a trip or ask for a price."
     return PreviewContent(headline=headline[:90], subheadline=line, about=about)
 
 

@@ -27,6 +27,17 @@ _NICHE_WORDS = {
     Niche.SALON_FOOD: {
         "salon", "food", "restaurant", "salon and food", "barber", "spa", "kitchen", "catering", "salon food",
     },
+    Niche.SCHOOL: {"school", "schools", "private school", "academy", "college", "training", "school and training"},
+    Niche.PROFESSIONAL: {
+        "law", "law firm", "lawyer", "accountant", "accounting", "consultant", "consulting", "professional",
+        "law and consulting",
+    },
+    Niche.CONTRACTOR: {
+        "construction", "builder", "contractor", "architect", "engineering", "solar", "building and solar",
+    },
+    Niche.FURNITURE: {"furniture", "interior", "interiors", "interior design", "furniture and interiors"},
+    Niche.LOGISTICS: {"logistics", "cargo", "courier", "shipping", "haulage", "logistics and cargo"},
+    Niche.TRAVEL: {"travel", "tours", "travel agency", "car hire", "car rental", "travel and car hire"},
 }  # fmt: skip
 
 
@@ -79,6 +90,7 @@ async def update_lead(db: AsyncSession, user: User, lead_id: uuid.UUID, data: Le
     if changes.keys() & {"business_name", "area", "phone", "email", "existing_url"}:
         # The last website check was about other details.
         lead.site_checked_at, lead.found_website = None, None
+        lead.rating, lead.reviews, lead.rated_at, lead.nearby = None, None, None, []
     if changes.keys() & {"phone", "email", "instagram_handle", "facebook_url"}:
         require_contact(lead)
     if status is not None and status != lead.status:

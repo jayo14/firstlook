@@ -46,7 +46,7 @@ def _database() -> None:
 @pytest.fixture(autouse=True)
 async def _clean() -> None:
     async with get_async_engine().begin() as connection:
-        await connection.execute(text("truncate users, login_tokens, areas, area_queries, places cascade"))
+        await connection.execute(text("truncate users, login_tokens, areas, area_queries, places, top_places cascade"))
     await get_redis().flushdb()
 
 

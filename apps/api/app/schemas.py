@@ -208,7 +208,7 @@ class ProfileUpdate(Input):
     country: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")] | None = None
     currency: Currency | None = None
     channel: Channel | None = None
-    trades: Annotated[list[str], Field(max_length=8), AfterValidator(_known_trades)] | None = None
+    trades: Annotated[list[str], Field(max_length=14), AfterValidator(_known_trades)] | None = None
     payment_details: PaymentDetails | None = None
 
     @model_validator(mode="after")
@@ -293,6 +293,15 @@ class LeadUpdate(Input):
         return self
 
 
+Rating = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
+
+
+class NearbyPlace(BaseModel):
+    name: str
+    rating: float
+    reviews: int
+
+
 class LeadOut(Output):
     id: uuid.UUID
     business_name: str
@@ -305,6 +314,10 @@ class LeadOut(Output):
     existing_url: str | None
     found_website: str | None
     site_checked_at: datetime | None
+    rating: Rating | None
+    reviews: int | None
+    rated_at: datetime | None
+    nearby: list[NearbyPlace]
     status: LeadStatus
     opportunity: Opportunity
     source: LeadSource
@@ -592,6 +605,9 @@ class FoundPlaceOut(Output):
     facebook_url: str | None
     instagram_handle: str | None
     site_state: SiteState
+    rating: Rating | None
+    reviews: int | None
+    rated_at: datetime | None
     lead_id: uuid.UUID | None
 
 
@@ -609,6 +625,17 @@ class FinderSave(Input):
     place_id: str = Field(min_length=1, max_length=80)
     trade: Annotated[str, AfterValidator(_known_search)]
     area_id: uuid.UUID
+
+
+class RatingsIn(Input):
+    area_id: uuid.UUID
+    place_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=80)]] = Field(min_length=1, max_length=24)
+
+
+class RatingsOut(BaseModel):
+    # How many of the businesses Google lists.
+    found: int
+    total: int
 
 
 class SavedSearchIn(Input):

@@ -179,10 +179,10 @@ async def test_onboarding_saves_choices_and_needs_a_name(sign_in) -> None:
     assert (await new.post("/me/onboarded")).status_code == 409
     choices = {
         "display_name": "Tobi", "profile_kind": "agency", "currency": "USD", "channel": "email",
-        "trades": ["hotels", "salons", "hotels"], "payment_details": {"payment_link": "paystack.com/pay/tobi"},
+        "trades": ["hotels", "schools", "hotels"], "payment_details": {"payment_link": "paystack.com/pay/tobi"},
     }  # fmt: skip
     saved = (await new.patch("/me", json=choices)).json()
-    assert saved["trades"] == ["hotels", "salons"]
+    assert saved["trades"] == ["hotels", "schools"]
     assert saved["payment_details"]["payment_link"] == "https://paystack.com/pay/tobi"
     done = (await new.post("/me/onboarded")).json()
     again = (await new.post("/me/onboarded")).json()

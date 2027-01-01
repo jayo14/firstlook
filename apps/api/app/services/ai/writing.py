@@ -16,6 +16,12 @@ NICHES = {
     "salon_food": "Salon and food",
     "clinic_spa": "Clinic and spa",
     "hotel_shortlet": "Hotel and short-let",
+    "school": "School or training institute",
+    "professional": "Law or consulting firm",
+    "contractor": "Building, engineering or solar company",
+    "furniture": "Furniture and interiors",
+    "logistics": "Logistics and cargo",
+    "travel": "Travel, tours and car hire",
 }
 
 _SYSTEM = """You write short website copy for a small local business.

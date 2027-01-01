@@ -19,14 +19,18 @@ from app.schemas import (
     FinderSave,
     FoundPlaceOut,
     LeadOut,
+    RatingsIn,
+    RatingsOut,
     SavedSearchIn,
     SavedSearchOut,
 )
 from app.services.finder.areas import find_areas
+from app.services.finder.ratings import open_serper, rate_places, top_nearby
 from app.services.finder.trades import ALL_TRADES, TRADES
 from app.services.finder.verify import verify_place
 from app.services.jobs import enqueue
 from app.services.leads import add_lead
+from app.services.research.tools import ToolFailure
 from app.worker.tasks import check_sites, load_area
 
 router = APIRouter(prefix="/finder", tags=["finder"])
@@ -126,7 +130,13 @@ async def search_places(
     rows = await db.execute(
         select(Place, lead_id)
         .where(*scope, _BUCKETS[bucket])
-        .order_by(Place.is_mobile.desc(), Place.confidence.desc(), Place.id)
+        .order_by(
+            # Many reviews mean many customers, so those businesses can pay and come first.
+            Place.reviews.desc().nulls_last(),
+            Place.is_mobile.desc(),
+            Place.confidence.desc(),
+            Place.id,
+        )
         .limit(page_size)
         .offset((page - 1) * page_size)
     )
@@ -154,6 +164,27 @@ async def start_site_checks(area_id: uuid.UUID, trade: str, user: CurrentUser, d
         raise AppError(503, "unavailable", "Could not start the website check. Try again in a minute.")
 
 
+@router.post("/ratings")
+async def read_ratings(data: RatingsIn, user: CurrentUser, db: Db) -> RatingsOut:
+    """Read the Google ratings of the businesses on one page of a search, with the person's own Serper key."""
+    area = await _get_area(db, data.area_id)
+    await enforce_limit("finder-ratings", str(user.id), limit=60, window_seconds=3600)
+    opened = await open_serper(db, user.id)
+    if opened is None:
+        raise AppError(409, "no_serper", "Add a Serper key in Settings to see Google ratings.")
+    places = list(await db.scalars(select(Place).where(Place.id.in_(data.place_ids))))
+    try:
+        found = await rate_places(db, *opened, user.country, places, area.name)
+    except ToolFailure as failure:
+        text = (
+            "Serper refused your key. Check it in Settings."
+            if failure.refused
+            else "Google ratings did not load. Try again in a minute."
+        )
+        raise AppError(503, "ratings_failed", text) from None
+    return RatingsOut(found=found, total=len(places))
+
+
 @router.post("/leads", status_code=201)
 async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
     place = await db.get(Place, data.place_id)
@@ -169,6 +200,9 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         raise AppError(409, "has_website", f"{place.name} has a working website, {host}, so it is not a lead.")
     if place.site_state == SiteState.UNCHECKED:
         raise AppError(503, "unavailable", "Could not check for a website. Try again in a minute.")
+    nearby = (
+        await top_nearby(db, user.id, user.country, place, TRADES[trade].search, area.name) if place.rated_at else []
+    )
     broken = place.site_state in {SiteState.BROKEN, SiteState.INSECURE}
     lead = Lead(
         user_id=user.id,
@@ -188,6 +222,10 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         # Google was searched and showed no working website, so the person does not have to look again.
         verification_checks={"no_site": True} if searched else {},
         site_checked_at=place.site_checked_at,
+        rating=place.rating,
+        reviews=place.reviews,
+        rated_at=place.rated_at,
+        nearby=nearby,
         notes="\n".join(
             line
             for line in (
