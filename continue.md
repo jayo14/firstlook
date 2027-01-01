@@ -4,7 +4,9 @@ Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The 
 
 ## State
 
-**Newest change, 2027-01-01: the search covers 14 kinds of business that can pay, and shows Google ratings.** Salons, barbers, spas and restaurants are out. The research and the numbers are in `docs/kinds-of-business.md`. Ratings use the person's Serper key at 3 credits each (`services/finder/ratings.py`): with a button on the search, and when a lead is saved, together with the top three places nearby. Businesses with many good reviews come first. Saving a lead can now cost up to 8 credits. Google Maps also names websites, so those are checked too. **Serper's Maps search has never been tried with a real key.** Migration `0010` removes saved searches for the dropped kinds and makes every area load again.
+**Newest change, 2027-01-01: every lead has a next step, and the landing page was redesigned.** `api/app/services/next_step.py` works out one step for each lead and sorts the list by urgency, and the Leads page shows it as a button. The landing page now leads with the call: a photo with the real script over it, a colour for each step, the five groups of businesses, and three previews. Photos are listed in `web/src/assets/photos/CREDITS.md`. The sign-in page still has the old market photo.
+
+**Before that: the search covers 14 kinds of business that can pay, and shows Google ratings.** Salons, barbers, spas and restaurants are out. The research and the numbers are in `docs/kinds-of-business.md`. Ratings use the person's Serper key at 3 credits each (`services/finder/ratings.py`): with a button on the search, and when a lead is saved, together with the top three places nearby. Businesses with many good reviews come first. Saving a lead can now cost up to 8 credits. Google Maps also names websites, so those are checked too. **Serper's Maps search has never been tried with a real key.** Migration `0010` removes saved searches for the dropped kinds and makes every area load again.
 
 From the ReviewGap and webdesign.so notes the user pasted, not built: an opportunity score, stale or unanswered reviews, a before and after for old websites, review QR codes, review widgets and monthly client reports.
 
@@ -42,7 +44,7 @@ Not built yet: finding new businesses on a schedule, so a fresh list waits every
 
 | Check | Result |
 | --- | --- |
-| API tests, plain and superuser login | 282 passed on each |
+| API tests, plain and superuser login | 298 passed on each |
 | API ruff, mypy, dependency audit | clean |
 | Web types, eslint, format, build, audit | clean |
 | Browser tests | 8 passed with `--workers=2`. With more at once, clicks timed out on this machine |
