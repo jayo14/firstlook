@@ -160,6 +160,11 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
     area = await _get_area(db, data.area_id)
     if place is None or data.trade not in place.trades:
         raise not_found("This business")
+    # Leads are businesses that need a website. The first message says they have none, so it has to be true.
+    if place.site_state == SiteState.UNCHECKED:
+        raise AppError(409, "conflict", "The website is still being checked. Try again in a minute.")
+    if place.site_state == SiteState.WORKING:
+        raise AppError(409, "conflict", "This business has a working website, so it is not a lead.")
     broken = place.site_state in {SiteState.BROKEN, SiteState.INSECURE}
     lead = Lead(
         user_id=user.id,
