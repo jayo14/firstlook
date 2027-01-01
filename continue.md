@@ -4,6 +4,8 @@ Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The 
 
 ## State
 
+**Newest change, 2027-01-01: only businesses that need a website can be saved as leads.** Before, saving one from the "Has a website" tab labelled it "No website". Email services, short links and the company register no longer count as a website, and a business email such as `info@name.ng` is checked for a website. In Ikorodu, 268 of 358 have no website, 45 have a broken one, 5 an insecure one and 40 a working one. A business whose website is missing from the open data, and not hinted at by its email, still shows as "No website". A Serper search for each saved lead could catch those, as part of lead research.
+
 The upgraded build is finished. After it, four steps were agreed. Designs and plans are in `docs/superpowers/`.
 
 1. **AI providers page: built and tested.** Not yet tried with a real key.
@@ -17,17 +19,17 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 
 | Check | Result |
 | --- | --- |
-| API tests, plain and superuser login | 224 passed on each |
+| API tests, plain and superuser login | 236 passed on each |
 | API ruff, mypy, dependency audit | clean |
 | Web types, eslint, format, build, audit | clean |
-| Browser tests | 7 passed, including key privacy and failover |
+| Browser tests | 7 passed with `--workers=2`. With more at once, clicks timed out on this machine |
 | Made-up keys against the six real providers | all refused, nothing saved |
 
 ## Not proven yet
 
 - A real key for each provider, and whether the free labels match what each account is charged.
 - A real Pxxl or Vercel deploy, and email through Resend.
-- Migrations `0003` to `0005` on a database that already has leads.
+- Migrations `0003` to `0006` on a database that already has leads.
 - Dragging on a real touch screen.
 
 ## Waiting for the user
