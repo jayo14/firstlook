@@ -84,7 +84,16 @@ export const PRIVACY: SitePage = {
   updated: "2027-01-01",
 };
 
-export const SITE_PAGES = [HOME, GUIDES, FIND_GUIDE, SCRIPT_GUIDE, LAGOS_GUIDE, ABOUT, PRIVACY];
+export const TERMS: SitePage = {
+  path: "/terms",
+  title: "Terms: the rules for using FirstLook",
+  name: "Terms",
+  description:
+    "The rules for using FirstLook in plain words: what you may do, who is responsible for calls and previews, costs, and what we do not promise.",
+  updated: "2027-01-01",
+};
+
+export const SITE_PAGES = [HOME, GUIDES, FIND_GUIDE, SCRIPT_GUIDE, LAGOS_GUIDE, ABOUT, PRIVACY, TERMS];
 
 export const CONTACT_EMAIL = "contact@codegallantx.tech";
 export const REPOSITORY = "https://github.com/jayo14/firstlook";
