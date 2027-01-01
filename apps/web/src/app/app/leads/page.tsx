@@ -114,12 +114,12 @@ export default function LeadsPage() {
         </div>
         {!isBoard && (
           <NativeSelect
-            aria-label="Status"
+            aria-label="Stage"
             className={FILTER}
             value={filters.status}
             onChange={(event) => setParams({ status: event.target.value })}
           >
-            <NativeSelectOption value="">Any status</NativeSelectOption>
+            <NativeSelectOption value="">Any stage</NativeSelectOption>
             {LEAD_STATUSES.map((status) => (
               <NativeSelectOption key={status} value={status}>
                 {STATUS_LABELS[status]}

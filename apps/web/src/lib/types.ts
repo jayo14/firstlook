@@ -134,8 +134,26 @@ export type Lead = {
 
 export type StatusCounts = Record<LeadStatus, number>;
 
+export type NextStep =
+  | "send_preview"
+  | "send_price"
+  | "call_back"
+  | "follow_up"
+  | "call_again"
+  | "finish"
+  | "get_deposit"
+  | "call"
+  | "message"
+  | "check_website"
+  | "give_up"
+  | "wait"
+  | "none";
+
+/** A lead in a list, which also says what to do with it next. */
+export type ListedLead = Lead & { next_step: NextStep };
+
 export type LeadPage = {
-  items: Lead[];
+  items: ListedLead[];
   total: number;
   page: number;
   page_size: number;

@@ -3,13 +3,14 @@
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import Link from "next/link";
 
+import { NextStepButton } from "@/components/app/next-step";
 import { StatusBadge } from "@/components/app/page-parts";
 import { StatusSelect } from "@/components/app/status-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { daysAgo, formatMoney, NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
-import type { Lead } from "@/lib/types";
+import { formatMoney, NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
+import type { ListedLead } from "@/lib/types";
 
-const column = createColumnHelper<Lead>();
+const column = createColumnHelper<ListedLead>();
 
 const columns = [
   column.accessor("business_name", {
@@ -33,20 +34,10 @@ const columns = [
         <span className="tabular-nums">{formatMoney(lead.deal_value, lead.currency)}</span>
       ),
   }),
-  column.accessor("last_pitched_at", {
-    header: "Last message",
-    cell: ({ getValue }) => {
-      const value = getValue();
-      return value ? (
-        <span className="inline-block first-letter:uppercase">{daysAgo(value)}</span>
-      ) : (
-        <span className="text-muted-foreground">Not yet</span>
-      );
-    },
-  }),
+  column.accessor("next_step", { header: "Next step", cell: ({ row }) => <NextStepButton lead={row.original} /> }),
 ];
 
-export function LeadsTable({ leads }: { leads: Lead[] }) {
+export function LeadsTable({ leads }: { leads: ListedLead[] }) {
   // TanStack Table returns functions the React Compiler cannot memoise. This component is small enough not to need it.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -59,14 +50,15 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
     <>
       <ul className="md:hidden">
         {leads.map((lead) => (
-          <li key={lead.id} className="border-b last:border-0">
-            <Link href={`/app/leads/${lead.id}`} className="flex items-center justify-between gap-4 py-4">
+          <li key={lead.id} className="flex flex-col gap-3 border-b py-4 last:border-0">
+            <Link href={`/app/leads/${lead.id}`} className="flex items-center justify-between gap-4">
               <span className="min-w-0">
                 <span className="block truncate text-lg font-medium">{lead.business_name}</span>
                 <span className="text-muted-foreground">{lead.area}</span>
               </span>
               <StatusBadge status={lead.status} />
             </Link>
+            <NextStepButton lead={lead} />
           </li>
         ))}
       </ul>
