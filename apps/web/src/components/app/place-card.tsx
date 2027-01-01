@@ -67,10 +67,14 @@ export function PlaceRow({ place, saving, onSave }: { place: FoundPlace; saving:
             Open lead <ExternalLinkIcon />
           </Link>
         </Button>
-      ) : (
+      ) : problem ? (
         <Button variant="outline" disabled={saving} onClick={onSave}>
           Save lead
         </Button>
+      ) : (
+        <span className="text-sm text-muted-foreground">
+          {place.site_state === "working" ? "Not a lead" : "Checking first"}
+        </span>
       )}
     </li>
   );
