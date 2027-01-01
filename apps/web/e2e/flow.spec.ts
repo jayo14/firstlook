@@ -354,7 +354,7 @@ test("ai keys are tested, kept private, and the next provider takes over", async
 test("public pages can be read without running scripts", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
   const pages = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-  expect(pages).toHaveLength(7);
+  expect(pages).toHaveLength(8);
   for (const url of pages) {
     const response = await request.get(new URL(url).pathname);
     expect(response.status()).toBe(200);
