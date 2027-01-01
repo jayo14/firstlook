@@ -109,6 +109,14 @@ class EventKind(StrEnum):
     DEPOSIT_PAID = "deposit_paid"
     PAID_IN_FULL = "paid_in_full"
     HANDED_OVER = "handed_over"
+    CALLED = "called"
+
+
+class CallOutcome(StrEnum):
+    NO_ANSWER = "no_answer"
+    CALL_BACK = "call_back"
+    INTERESTED = "interested"
+    NOT_INTERESTED = "not_interested"
 
 
 class PaymentStatus(StrEnum):
@@ -125,6 +133,9 @@ class PhotoStatus(StrEnum):
 
 
 class PitchKind(StrEnum):
+    # One problem and one question, with no link.
+    OPENER = "opener"
+    # The message that carries the preview.
     FIRST = "first"
     FOLLOW_UP = "follow_up"
 

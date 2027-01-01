@@ -8,6 +8,7 @@ from app.core.errors import AppError
 from app.core.rate_limit import enforce_limit
 from app.deps import CurrentUser, Db
 from app.models import (
+    CallOutcome,
     Channel,
     EventKind,
     Lead,
@@ -21,6 +22,7 @@ from app.models import (
     Preview,
 )
 from app.schemas import (
+    CallCreate,
     EventOut,
     FollowUpChange,
     ImportRequest,
@@ -34,7 +36,7 @@ from app.schemas import (
     PreviewContent,
 )
 from app.services import leads as service
-from app.services.events import advance, log, schedule_after_message
+from app.services.events import advance, log, schedule_after_message, schedule_after_missed_call
 from app.services.finder.verify import verify_lead
 from app.services.jobs import enqueue
 from app.services.pitch import missing_checks, write_message
@@ -151,14 +153,18 @@ async def draft_pitch(
 ) -> PitchDraft:
     lead = await service.get_lead(db, user.id, lead_id)
     preview = await db.scalar(select(Preview).where(Preview.lead_id == lead.id, Preview.is_published))
-    if preview is None or preview.published_content is None:
-        return PitchDraft(subject="", message="", preview_url=None, missing_checks=missing_checks(lead))
-    url = preview_url(preview.slug)
-    audit = PreviewContent.model_validate(preview.published_content["content"]).audit
+    url, audit = None, None
+    if preview is not None and preview.published_content is not None:
+        audit = PreviewContent.model_validate(preview.published_content["content"]).audit
+        # A follow-up may only speak of a preview that was sent.
+        was_sent = select(Pitch.id).where(Pitch.lead_id == lead.id, Pitch.kind == PitchKind.FIRST).limit(1)
+        if kind is PitchKind.FIRST or (kind is PitchKind.FOLLOW_UP and await db.scalar(was_sent)):
+            url = preview_url(preview.slug)
+    missing = missing_checks(lead, kind)
+    if kind is PitchKind.FIRST and url is None:
+        return PitchDraft(subject="", message="", preview_url=None, missing_checks=missing)
     message = write_message(user, lead, kind, channel, url, audit)
-    return PitchDraft(
-        subject=message.subject, message=message.body, preview_url=url, missing_checks=missing_checks(lead)
-    )
+    return PitchDraft(subject=message.subject, message=message.body, preview_url=url, missing_checks=missing)
 
 
 @router.post("/{lead_id}/pitches", status_code=201)
@@ -166,9 +172,9 @@ async def record_pitch(lead_id: uuid.UUID, data: PitchCreate, user: CurrentUser,
     """Record that the person opened a chat or an email with this message. FirstLook never sends it."""
     lead = await service.get_lead(db, user.id, lead_id, lock=True)
     published = await db.scalar(select(Preview.id).where(Preview.lead_id == lead.id, Preview.is_published))
-    if published is None:
-        raise AppError(409, "no_preview", "Publish a preview before you message them.")
-    is_first = data.kind is PitchKind.FIRST
+    if published is None and data.kind is PitchKind.FIRST:
+        raise AppError(409, "no_preview", "Publish a preview before you send it.")
+    is_first = data.kind is not PitchKind.FOLLOW_UP
     db.add(
         Pitch(
             lead_id=lead.id,
@@ -184,6 +190,26 @@ async def record_pitch(lead_id: uuid.UUID, data: PitchCreate, user: CurrentUser,
     advance(db, lead, LeadStatus.CONTACTED)
     schedule_after_message(lead, is_first=is_first)
     lead.last_pitched_at = await db.scalar(select(func.now()))
+    await db.commit()
+    return LeadOut.model_validate(lead)
+
+
+@router.post("/{lead_id}/calls", status_code=201)
+async def record_call(lead_id: uuid.UUID, data: CallCreate, user: CurrentUser, db: Db) -> LeadOut:
+    """Record how a call went, and plan what comes next. The person made the call themselves."""
+    lead = await service.get_lead(db, user.id, lead_id, lock=True)
+    log(db, lead, EventKind.CALLED, outcome=data.outcome.value)
+    match data.outcome:
+        case CallOutcome.NO_ANSWER:
+            advance(db, lead, LeadStatus.CONTACTED)
+            schedule_after_missed_call(lead)
+        case CallOutcome.INTERESTED:
+            advance(db, lead, LeadStatus.REPLIED)
+        case CallOutcome.CALL_BACK:
+            advance(db, lead, LeadStatus.CALL_BOOKED)
+            lead.call_at = data.call_at
+        case CallOutcome.NOT_INTERESTED:
+            await service.change_status(db, lead, LeadStatus.ARCHIVED)
     await db.commit()
     return LeadOut.model_validate(lead)
 

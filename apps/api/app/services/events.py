@@ -50,3 +50,11 @@ def schedule_after_message(lead: Lead, *, is_first: bool) -> None:
     lead.follow_up_step = 1 if is_first else min(lead.follow_up_step + 1, 3)
     wait = {1: FIRST_FOLLOW_UP, 2: SECOND_FOLLOW_UP, 3: LAST_CHECK}[lead.follow_up_step]
     lead.follow_up_at = datetime.now(UTC) + wait
+
+
+def schedule_after_missed_call(lead: Lead) -> None:
+    """Try again tomorrow. After the third time, the reminder asks whether to archive."""
+    if is_talking(lead.status):
+        return
+    lead.follow_up_step = min(lead.follow_up_step + 1, 3)
+    lead.follow_up_at = datetime.now(UTC) + timedelta(days=1)

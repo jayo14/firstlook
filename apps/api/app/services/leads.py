@@ -82,7 +82,7 @@ async def update_lead(db: AsyncSession, user: User, lead_id: uuid.UUID, data: Le
     if changes.keys() & {"phone", "email", "instagram_handle", "facebook_url"}:
         require_contact(lead)
     if status is not None and status != lead.status:
-        await _change_status(db, lead, LeadStatus(status))
+        await change_status(db, lead, LeadStatus(status))
     try:
         await db.commit()
     except IntegrityError as exc:
@@ -90,7 +90,7 @@ async def update_lead(db: AsyncSession, user: User, lead_id: uuid.UUID, data: Le
     return lead
 
 
-async def _change_status(db: AsyncSession, lead: Lead, status: LeadStatus) -> None:
+async def change_status(db: AsyncSession, lead: Lead, status: LeadStatus) -> None:
     """Keep the pipeline and the public page in step.
 
     Archiving takes a concept page offline. A page that was handed over goes back

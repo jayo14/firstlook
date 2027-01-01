@@ -2,10 +2,12 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
+from sqlalchemy import select
 
 from app.core.errors import not_found
 from app.core.rate_limit import enforce_limit
 from app.deps import CurrentUser, Db
+from app.models import Preview
 from app.schemas import (
     AiCatalogItem,
     AiChange,
@@ -15,10 +17,13 @@ from app.schemas import (
     AiProviderOut,
     RewriteOut,
     RewriteRequest,
+    ScriptOut,
+    ScriptRequest,
 )
 from app.services.ai import providers as service
 from app.services.ai.registry import PROVIDERS
 from app.services.ai.run import run
+from app.services.ai.scripts import collect_script_facts, script_task
 from app.services.ai.writing import collect_facts, rewrite_task
 from app.services.jobs import enqueue
 from app.services.leads import get_lead
@@ -94,3 +99,14 @@ async def rewrite_copy(lead_id: uuid.UUID, data: RewriteRequest, user: CurrentUs
     lead = await get_lead(db, user.id, lead_id)
     answer = await run(db, user.id, rewrite_task(collect_facts(lead, data)))
     return RewriteOut(**answer.value.model_dump(), provider=PROVIDERS[answer.provider].name, model=answer.model)
+
+
+@router.post("/leads/{lead_id}/script")
+async def write_script(lead_id: uuid.UUID, data: ScriptRequest, user: CurrentUser, db: Db) -> ScriptOut:
+    """Write what to say next to this business. The person says or sends it themselves."""
+    lead = await get_lead(db, user.id, lead_id)
+    await enforce_limit("ai-write", str(user.id), limit=60, window_seconds=3600)
+    has_preview = await db.scalar(select(Preview.id).where(Preview.lead_id == lead.id, Preview.is_published))
+    facts = collect_script_facts(user, lead, has_preview is not None)
+    answer = await run(db, user.id, script_task(facts, data.way, data.situation))
+    return ScriptOut(**answer.value.model_dump(), provider=PROVIDERS[answer.provider].name, model=answer.model)

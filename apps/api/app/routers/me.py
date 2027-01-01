@@ -115,7 +115,9 @@ async def read_dashboard(user: CurrentUser, db: Db) -> DashboardOut:
         return [LeadOut.model_validate(lead) for lead in await db.scalars(query)]
 
     contacted = select(func.count()).where(
-        Lead.user_id == user.id, select(Pitch.id).where(Pitch.lead_id == Lead.id).exists()
+        Lead.user_id == user.id,
+        select(Pitch.id).where(Pitch.lead_id == Lead.id).exists()
+        | select(LeadEvent.id).where(LeadEvent.lead_id == Lead.id, LeadEvent.kind == EventKind.CALLED).exists(),
     )
     won = contacted.where(Lead.status.in_([LeadStatus.DEPOSIT_PAID, LeadStatus.COMPLETED]))
     due = select(func.count()).where(Lead.user_id == user.id, Lead.follow_up_at <= now)
@@ -131,6 +133,13 @@ async def read_dashboard(user: CurrentUser, db: Db) -> DashboardOut:
         # Upcoming calls first, then missed ones, then those without a time.
         calls=await read(
             own.where(Lead.status == LeadStatus.CALL_BOOKED).order_by((Lead.call_at < now).nulls_last(), Lead.call_at)
+        ),
+        to_call=await read(
+            own.where(
+                Lead.status.in_([LeadStatus.FOUND, LeadStatus.PREVIEW_READY]),
+                Lead.phone.is_not(None),
+                Lead.found_website.is_(None),
+            ).order_by(Lead.created_at)
         ),
         recent=[_event_out(event, name) for event, name in recent],
     )

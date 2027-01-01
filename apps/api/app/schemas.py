@@ -22,6 +22,7 @@ from pydantic import (
 )
 
 from app.models import (
+    CallOutcome,
     Channel,
     Currency,
     EventKind,
@@ -385,6 +386,8 @@ class DashboardOut(BaseModel):
     ready: list[LeadOut]
     replies: list[LeadOut]
     calls: list[LeadOut]
+    # Businesses with a phone number that nobody has contacted yet.
+    to_call: list[LeadOut]
     recent: list[LeadEventOut]
 
 
@@ -543,6 +546,26 @@ class PitchDraft(BaseModel):
 class PitchCreate(Input):
     kind: PitchKind
     channel: Channel
+
+
+class CallCreate(Input):
+    outcome: CallOutcome
+    # When they asked to be called again.
+    call_at: AwareDatetime | None = None
+
+
+class ScriptRequest(Input):
+    """What the person is about to say, or what the business just said."""
+
+    way: Literal["call", "message"]
+    situation: _text(500, 3)  # type: ignore[valid-type]
+
+
+class ScriptOut(BaseModel):
+    script: str
+    listen_for: str
+    provider: str
+    model: str
 
 
 # Finder
