@@ -50,7 +50,11 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
 
   await test.step("send the message, undo, and send it again", async () => {
     await context.route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp" }));
-    await page.getByRole("link", { name: "3. Message" }).click();
+    await page.getByRole("link", { name: "4. Message" }).click();
+    // The first message has no link, and the preview follows when they answer.
+    await expect(page.getByLabel(/Message to/)).toHaveValue(/could not find a website for it/);
+    await expect(page.getByLabel(/Message to/)).not.toHaveValue(/http/);
+    await page.getByRole("tab", { name: "Send the preview" }).click();
     await expect(page.getByLabel(/Message to/)).toHaveValue(new RegExp(url));
     const open = async () => {
       const popup = page.waitForEvent("popup");
@@ -81,7 +85,7 @@ test("a lead goes from added to a live site", async ({ page, context, browser })
   });
 
   await test.step("ask for a deposit and record it", async () => {
-    await page.getByRole("link", { name: "4. Deal" }).click();
+    await page.getByRole("link", { name: "5. Deal" }).click();
     await page.getByRole("button", { name: "New request" }).click();
     await page.getByLabel("What you will do").fill("One-page website");
     await page.getByLabel("Total", { exact: true }).fill("150000");
@@ -178,6 +182,28 @@ test("a lead moves across the board", async ({ page }) => {
   await expect(column("Contacted").getByRole("link", { name: /Board Hall/ })).toBeVisible();
   await card.click();
   await expect(page.getByLabel("Status of Board Hall")).toHaveValue("CONTACTED");
+});
+
+test("a call has its script, and its result plans the next step", async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await signIn(page);
+  await addLead(page, { name: "Call Hall", area: "Yaba", phone: "0803 000 0501" });
+  await expect(page.getByRole("heading", { name: "Call Hall" })).toBeVisible();
+  await page.goto("/app");
+  await page.getByRole("link", { name: "Call", exact: true }).click();
+
+  const script = page.getByRole("list", { name: "Call script" });
+  await expect(script.getByText(/I came across Call Hall while looking at businesses in Yaba/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Call 0803/ })).toHaveAttribute("href", "tel:+2348030000501");
+  await expect(page.getByRole("link", { name: "Connect AI to use this" })).toBeVisible();
+
+  await page.getByRole("button", { name: "No answer" }).click();
+  await expect(page.getByText("You will get a reminder tomorrow.")).toBeVisible();
+  await page.getByRole("button", { name: "Interested", exact: true }).click();
+  await page.getByRole("link", { name: "Send the preview" }).click();
+  await page.getByRole("button", { name: "Make it now" }).click();
+  await expect(page.getByLabel(/Message to/)).toHaveValue(/\/p\/call-hall-yaba/);
+  noErrors();
 });
 
 test("a csv file is checked, fixed and imported", async ({ page }) => {
@@ -287,6 +313,11 @@ test("ai keys are tested, kept private, and the next provider takes over", async
   await page.getByRole("button", { name: "Yes, keep it" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "3. Call" }).click();
+  await page.getByRole("button", { name: "They are busy and want to hang up" }).click();
+  await page.getByRole("button", { name: "Write it" }).click();
+  await expect(page.getByText("That is fine. Can I still send you the page to look at?")).toBeVisible();
 
   await page.goto("/app/settings?tab=ai");
   await page.getByRole("button", { name: "More for OpenAI" }).click();

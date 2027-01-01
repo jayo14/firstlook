@@ -7,15 +7,25 @@ import type { ReactNode } from "react";
 import { EmptyState, LoadFailed, PageTitle, Panel } from "@/components/app/page-parts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { describeEvent, formatCall, formatMoney, isPast, NICHE_LABELS, STATUS_LABELS, timeAgo } from "@/lib/labels";
+import {
+  describeEvent,
+  formatCall,
+  formatMoney,
+  isPast,
+  NICHE_LABELS,
+  OPPORTUNITY_LABELS,
+  STATUS_LABELS,
+  timeAgo,
+} from "@/lib/labels";
 import { useDashboard } from "@/lib/queries";
 import { LEAD_STATUSES, type Dashboard, type Lead } from "@/lib/types";
 
 const count = (total: number, one: string, many: string) => (total === 1 ? one : `${total} ${many}`);
 
-function headline({ status_counts: counts, follow_ups_due, calls }: Dashboard): string {
+function headline({ status_counts: counts, follow_ups_due, calls, to_call }: Dashboard): string {
   if (counts.REPLIED) return count(counts.REPLIED, "One business replied", "businesses replied");
   if (follow_ups_due) return count(follow_ups_due, "One follow-up is due", "follow-ups are due");
+  if (to_call.length) return count(to_call.length, "One business to call today", "businesses to call today");
   if (counts.PREVIEW_READY)
     return count(counts.PREVIEW_READY, "One preview is ready to send", "previews are ready to send");
   if (calls.length) return "Get ready for your next call";
@@ -56,6 +66,7 @@ export default function HomePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle>{headline(data)}</PageTitle>
+      <ToCall leads={data.to_call} />
       <MoneyCards data={data} />
       <Pipeline data={data} />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.7fr_1fr]">
@@ -66,6 +77,29 @@ export default function HomePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The day's work: who to ring next, each with its script ready. */
+function ToCall({ leads }: { leads: Lead[] }) {
+  if (leads.length === 0) return null;
+  return (
+    <Panel title="Your calls" className="gap-2">
+      <p className="text-muted-foreground">The script is ready for each one. Most will not say yes, so keep going.</p>
+      <ul>
+        {leads.map((lead) => (
+          <Row
+            key={lead.id}
+            lead={lead}
+            note={`${OPPORTUNITY_LABELS[lead.opportunity]}. ${NICHE_LABELS[lead.niche]} in ${lead.area}`}
+          >
+            <Button asChild>
+              <Link href={`/app/leads/${lead.id}/call`}>Call</Link>
+            </Button>
+          </Row>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -177,7 +211,7 @@ function NextUp({ data }: { data: Dashboard }) {
         {ready.map((lead) => (
           <Row key={lead.id} lead={lead} note={`Preview ready. ${NICHE_LABELS[lead.niche]} in ${lead.area}`}>
             <Button asChild variant="outline">
-              <Link href={`/app/leads/${lead.id}/message`}>Send</Link>
+              <Link href={`/app/leads/${lead.id}/message`}>Message</Link>
             </Button>
           </Row>
         ))}

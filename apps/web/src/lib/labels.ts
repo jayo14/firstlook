@@ -10,6 +10,7 @@ import type {
   PaymentStatus,
   Trade,
   TradeChoice,
+  CallOutcome,
 } from "@/lib/types";
 
 export const STATUS_LABELS: Record<LeadStatus, string> = {
@@ -159,6 +160,13 @@ export function formatCall(iso: string): string {
 }
 
 /** One line for the activity log. */
+const CALL_LABELS: Record<CallOutcome, string> = {
+  no_answer: "Called, no answer",
+  call_back: "Called, asked to call again",
+  interested: "Called, interested",
+  not_interested: "Called, not interested",
+};
+
 export function describeEvent({ kind, detail }: Pick<LeadEvent, "kind" | "detail">): string {
   const channel = detail.channel ? CHANNEL_LABELS[detail.channel] : "a message";
   switch (kind) {
@@ -182,5 +190,7 @@ export function describeEvent({ kind, detail }: Pick<LeadEvent, "kind" | "detail
       return `Request ${detail.number} paid in full`;
     case "handed_over":
       return "Site handed over";
+    case "called":
+      return detail.outcome ? CALL_LABELS[detail.outcome] : "Called";
   }
 }

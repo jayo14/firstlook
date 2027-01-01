@@ -38,6 +38,8 @@ import type {
   SavedSearch,
   ToolKey,
   TradeChoice,
+  CallOutcome,
+  Script,
 } from "@/lib/types";
 
 export type LeadFilters = {
@@ -285,10 +287,11 @@ export function useDeletePhoto(leadId: string) {
 }
 
 /** The lead's preview, made on first visit. */
-export function usePreview(leadId: string) {
+export function usePreview(leadId: string, enabled = true) {
   return useQuery({
     queryKey: keys.preview(leadId),
     queryFn: () => api<Preview>(`/leads/${leadId}/preview`, { method: "POST" }),
+    enabled,
   });
 }
 
@@ -486,6 +489,33 @@ export function useSavePlace() {
     // A business that turns out to have a website is refused, and leaves the list.
     onSettled: () => Promise.all([client.invalidateQueries({ queryKey: keys.places }), refresh()]),
     onError: showError,
+  });
+}
+
+export function useRecordCall(leadId: string) {
+  return useMutation({
+    mutationFn: (call: { outcome: CallOutcome; call_at?: string }) =>
+      api<Lead>(`/leads/${leadId}/calls`, { method: "POST", json: call }),
+    onSuccess: useKeepLead(leadId),
+    onError: showError,
+  });
+}
+
+export function useScript(leadId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: { way: "call" | "message"; situation: string }) =>
+      api<Script>(`/leads/${leadId}/script`, { method: "POST", json: request }),
+    onError: showError,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.ai }),
+  });
+}
+
+/** Make the preview from what is known about the lead, and put it online in one go. */
+export function useQuickPreview(leadId: string) {
+  return usePreviewChange(leadId, async () => {
+    await api(`/leads/${leadId}/preview`, { method: "POST" });
+    return api<Preview>(`/leads/${leadId}/preview/publish`, { method: "POST" });
   });
 }
 

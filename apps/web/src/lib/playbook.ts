@@ -55,6 +55,12 @@ export const OBJECTIONS: Objection[] = [
       "Maybe not. Can I ask how new customers find you now? If most of them search online or ask for a location and photos, one link that answers them saves you a lot of messages.",
   },
   {
+    id: "no",
+    theySay: "I am not interested",
+    advice: "Take it kindly and stop. Archive the lead, so you do not write to them again by mistake.",
+    reply: "No problem, and thank you for telling me. I wish you all the best with the business.",
+  },
+  {
     id: "free",
     theySay: "Can you do it for free first?",
     advice: "The preview was the free part. Say so kindly.",

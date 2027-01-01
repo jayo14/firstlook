@@ -83,7 +83,7 @@ export default function SettingsPage() {
         <TabsContent value="messages">
           <Section
             title="First message"
-            text="FirstLook writes a different message for each reason: no website, a broken one, or few reviews. Write your own to use one message for all of them."
+            text="This is the message that carries the preview. FirstLook writes a different message for each reason: no website, a broken one, or few reviews. Write your own to use one message for all of them."
           >
             <OwnMessage key={profile.pitch_template} profile={profile} />
           </Section>

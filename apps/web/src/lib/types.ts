@@ -132,8 +132,16 @@ export type LeadEvent = {
     | "payment_sent"
     | "deposit_paid"
     | "paid_in_full"
-    | "handed_over";
-  detail: { source?: string; channel?: Channel; before?: LeadStatus; after?: LeadStatus; number?: string };
+    | "handed_over"
+    | "called";
+  detail: {
+    source?: string;
+    channel?: Channel;
+    before?: LeadStatus;
+    after?: LeadStatus;
+    number?: string;
+    outcome?: CallOutcome;
+  };
   created_at: string;
 };
 export type NamedLeadEvent = LeadEvent & { lead_id: string; business_name: string };
@@ -149,6 +157,7 @@ export type Dashboard = {
   ready: Lead[];
   replies: Lead[];
   calls: Lead[];
+  to_call: Lead[];
   recent: NamedLeadEvent[];
 };
 
@@ -249,7 +258,12 @@ export type PublicPreview = {
   photos: Photo[];
 };
 
-export type PitchKind = "first" | "follow_up";
+/** The opener has one question and no link. "first" is the message that carries the preview. */
+export type PitchKind = "opener" | "first" | "follow_up";
+
+export type CallOutcome = "no_answer" | "call_back" | "interested" | "not_interested";
+
+export type Script = { script: string; listen_for: string; provider: string; model: string };
 
 export type PitchDraft = {
   subject: string;

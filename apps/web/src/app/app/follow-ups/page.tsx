@@ -21,12 +21,14 @@ import type { FollowUpItem } from "@/lib/types";
 const DAY = 86_400_000;
 
 function advice({ lead, views, last_viewed_at }: FollowUpItem): string {
-  if (lead.follow_up_step >= 3) return "Two follow-ups had no reply. Archive this one, or try a call.";
+  if (lead.follow_up_step >= 3) return "You have tried enough. Archive this one and move on.";
   if (last_viewed_at) {
     const times = views === 1 ? "once" : `${views} times`;
     return `They opened the preview ${times}, last ${timeAgo(last_viewed_at)}.`;
   }
-  return lead.last_pitched_at ? `Contacted ${daysAgo(lead.last_pitched_at)}. Not opened yet.` : "Not opened yet.";
+  return lead.last_pitched_at
+    ? `Contacted ${daysAgo(lead.last_pitched_at)}. No reply yet.`
+    : "They did not answer your call. Try again, or send a message.";
 }
 
 export default function FollowUpsPage() {
@@ -35,13 +37,13 @@ export default function FollowUpsPage() {
   if (!data) return <Skeleton className="h-96 rounded-3xl" aria-label="Loading" />;
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle text="Reminders come 3 and 7 days after your first message, and stop when they reply.">
+      <PageTitle text="Reminders come 3 and 7 days after a message, and the day after a call nobody answered. They stop when they reply.">
         Follow-ups
       </PageTitle>
       {data.due.length === 0 && data.upcoming.length === 0 ? (
         <EmptyState
           title="No reminders yet"
-          text="Send a preview to a business, and FirstLook will remind you to follow up."
+          text="Call or message a business, and FirstLook will remind you to follow up."
         >
           <Button asChild>
             <Link href="/app/leads?status=PREVIEW_READY">See ready previews</Link>
@@ -113,7 +115,11 @@ function DueRow({ item }: { item: FollowUpItem }) {
           </Button>
         ) : (
           <Button asChild>
-            <Link href={`/app/leads/${lead.id}/message?kind=follow_up`}>Follow up</Link>
+            {lead.last_pitched_at ? (
+              <Link href={`/app/leads/${lead.id}/message?kind=follow_up`}>Follow up</Link>
+            ) : (
+              <Link href={`/app/leads/${lead.id}/call`}>Call again</Link>
+            )}
           </Button>
         )}
         <DropdownMenu>

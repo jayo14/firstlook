@@ -16,11 +16,12 @@ import { useLead } from "@/lib/queries";
 const STEPS = [
   { path: "", label: "Check" },
   { path: "/preview", label: "Preview" },
+  { path: "/call", label: "Call" },
   { path: "/message", label: "Message" },
   { path: "/deal", label: "Deal" },
 ];
 
-/** The heading and the four steps that every page of one lead shares. */
+/** The heading and the five steps that every page of one lead shares. */
 export function LeadShell({ leadId, children }: { leadId: string; children: ReactNode }) {
   const pathname = usePathname();
   const { data: lead, error, refetch } = useLead(leadId);
@@ -55,7 +56,7 @@ export function LeadShell({ leadId, children }: { leadId: string; children: Reac
           )}
           {lead && <StatusSelect lead={lead} />}
         </div>
-        <nav aria-label="Steps for this lead" className="grid grid-cols-4 rounded-full bg-card p-1.5 sm:max-w-xl">
+        <nav aria-label="Steps for this lead" className="grid grid-cols-5 rounded-full bg-card p-1.5 sm:max-w-2xl">
           {STEPS.map(({ path, label }, index) => {
             const current = pathname === base + path;
             return (
@@ -64,7 +65,7 @@ export function LeadShell({ leadId, children }: { leadId: string; children: Reac
                 href={base + path}
                 aria-current={current ? "step" : undefined}
                 className={cn(
-                  "flex h-11 items-center justify-center rounded-full transition-colors duration-300",
+                  "flex h-11 items-center justify-center rounded-full text-[15px] transition-colors duration-300 sm:text-base",
                   current ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >

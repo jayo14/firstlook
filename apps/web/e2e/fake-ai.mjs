@@ -9,6 +9,10 @@ const MODELS = {
   groq: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "whisper-large-v3"],
   openai: ["gpt-5-nano", "gpt-5-mini", "gpt-5", "tts-1"],
 };
+const SCRIPT = {
+  script: "That is fine. Can I still send you the page to look at?",
+  listen_for: "Whether they say when.",
+};
 const COPY = { headline: "Your chair is ready in Gbagada", subheadline: "Message us to book", about: "" };
 
 createServer(async (request, response) => {
@@ -30,5 +34,6 @@ createServer(async (request, response) => {
   if (key.includes("bad")) return send(401, { error: { message: "Wrong key" } });
   const isTest = !body.includes("Facts:");
   if (key.includes("busy") && !isTest) return send(429, {}, { "Retry-After": "120" });
+  if (body.includes("Situation:")) return send(200, { choices: [{ message: { content: JSON.stringify(SCRIPT) } }] });
   send(200, { choices: [{ message: { content: isTest ? "ok" : `Here you go: ${JSON.stringify(COPY)}` } }] });
 }).listen(8200, "127.0.0.1", () => console.log("Fake AI on 8200"));
