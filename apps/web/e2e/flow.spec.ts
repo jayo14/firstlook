@@ -152,10 +152,21 @@ test("setup ends with a real search and a first preview", async ({ page }) => {
   await page.getByRole("button", { name: "Save lead" }).first().click();
   await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(2, { timeout: 40_000 });
 
-  await page.getByLabel("Kind of business").selectOption("All kinds");
-  await expect(
-    page.getByText(/^(Hotels and short-lets|Real estate|Restaurants and caterers)\. /).first(),
-  ).toBeVisible();
+  await page.getByRole("button", { name: /^Kind of business/ }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Event centres" })).toBeChecked();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(15);
+  await page.getByRole("menuitemradio", { name: "All kinds" }).click();
+  await expect(page.getByText(/^(Hotels and short-lets|Real estate|Private schools)\. /).first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Add a key" }).click();
+  await page.getByRole("button", { name: "Add the Serper key" }).click();
+  await page.getByLabel("Key", { exact: true }).fill("good-serper-key-1234");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/2,490 credits left/)).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Check ratings" }).click();
+  await expect(page.getByText("Busy and well rated").first()).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("4.5 from 132 reviews").first()).toBeVisible();
   noErrors();
 });
 

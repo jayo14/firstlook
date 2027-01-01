@@ -27,6 +27,14 @@ createServer(async (request, response) => {
 
   // The research tools, which only tell how many credits are left.
   if (provider === "firecrawl" || provider === "serper") {
+    // One well rated listing, which is whichever business was asked about.
+    if (path[0] === "maps") {
+      const [title, area] = JSON.parse(body).q.split(", ");
+      const rivals = [1, 2, 3].map((n) => ({ title: `Rival ${n}`, address: area, rating: 4.8, ratingCount: 200 + n }));
+      const own = { title, address: area, rating: 4.5, ratingCount: 132 };
+      return send(200, { places: title.includes(" in ") ? rivals.map((r) => ({ ...r, address: title })) : [own] });
+    }
+    if (path[0] === "search") return send(200, { organic: [] });
     const isBad = `${key}${request.headers["x-api-key"]}`.includes("bad");
     return isBad ? send(403, {}) : send(200, { data: { remainingCredits: 940 }, balance: 2490 });
   }
