@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatPhone } from "@/lib/labels";
+import { formatPhone, TRADE_LABELS } from "@/lib/labels";
 import type { FoundPlace } from "@/lib/types";
 
 const SITE_TEXT: Record<FoundPlace["site_state"], string> = {
@@ -26,7 +26,17 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-export function PlaceRow({ place, saving, onSave }: { place: FoundPlace; saving: boolean; onSave: () => void }) {
+export function PlaceRow({
+  place,
+  showTrade,
+  saving,
+  onSave,
+}: {
+  place: FoundPlace;
+  showTrade: boolean;
+  saving: boolean;
+  onSave: () => void;
+}) {
   const problem = place.site_state !== "working" && place.site_state !== "unchecked";
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b py-4 last:border-0">
@@ -39,7 +49,10 @@ export function PlaceRow({ place, saving, onSave }: { place: FoundPlace; saving:
             {SITE_TEXT[place.site_state]}
           </span>
         </div>
-        <p className="truncate text-sm text-muted-foreground">{place.address || "No street address listed"}</p>
+        <p className="truncate text-sm text-muted-foreground">
+          {showTrade && `${TRADE_LABELS[place.trades[0]]}. `}
+          {place.address || "No street address listed"}
+        </p>
         <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {place.phone && (
             <Fact icon={<PhoneIcon />}>

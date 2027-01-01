@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BUCKET_LABELS, TRADE_LABELS } from "@/lib/labels";
+import { BUCKET_LABELS, TRADE_CHOICE_LABELS, TRADE_LABELS } from "@/lib/labels";
 import {
   useArea,
   useCheckSites,
@@ -27,8 +27,9 @@ import {
   useSavePlace,
   type PlaceFilters,
 } from "@/lib/queries";
-import { BUCKETS, TRADES, type Area, type Bucket, type Trade } from "@/lib/types";
+import { BUCKETS, TRADES, type Area, type Bucket, type TradeChoice } from "@/lib/types";
 
+const TRADE_CHOICES: TradeChoice[] = ["all", ...TRADES];
 const UUID = /^[0-9a-f-]{36}$/;
 
 export default function FindPage() {
@@ -36,8 +37,8 @@ export default function FindPage() {
   const params = useSearchParams();
   const { data: profile } = useProfile();
   const areaId = UUID.test(params.get("area") ?? "") ? params.get("area") : null;
-  const tradeParam = params.get("trade") as Trade;
-  const trade = TRADES.includes(tradeParam) ? tradeParam : (profile?.trades[0] ?? "event_centres");
+  const tradeParam = params.get("trade") as TradeChoice;
+  const trade = TRADE_CHOICES.includes(tradeParam) ? tradeParam : (profile?.trades[0] ?? "all");
   const bucketParam = params.get("bucket") as Bucket;
   const bucket = BUCKETS.includes(bucketParam) ? bucketParam : "no_website";
 
@@ -82,9 +83,9 @@ export default function FindPage() {
           <Label htmlFor="trade">Kind of business</Label>
           <div className="[&_[data-slot=native-select-wrapper]]:w-full">
             <NativeSelect id="trade" value={trade} onChange={(event) => open({ trade: event.target.value })}>
-              {TRADES.map((name) => (
+              {TRADE_CHOICES.map((name) => (
                 <NativeSelectOption key={name} value={name}>
-                  {TRADE_LABELS[name]}
+                  {TRADE_CHOICE_LABELS[name]}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -163,7 +164,7 @@ export default function FindPage() {
   );
 }
 
-function SavedSearches({ onOpen }: { onOpen: (saved: { area: Area; trade: Trade; bucket: Bucket }) => void }) {
+function SavedSearches({ onOpen }: { onOpen: (saved: { area: Area; trade: TradeChoice; bucket: Bucket }) => void }) {
   const { data: saved = [], remove } = useSavedSearches();
   if (saved.length === 0) return null;
   return (
@@ -171,12 +172,12 @@ function SavedSearches({ onOpen }: { onOpen: (saved: { area: Area; trade: Trade;
       {saved.map((search) => (
         <li key={search.id} className="flex items-center rounded-full bg-card">
           <button type="button" onClick={() => onOpen(search)} className="h-10 rounded-full pr-1 pl-4 text-[15px]">
-            {TRADE_LABELS[search.trade]} in {search.area.name}
+            {TRADE_CHOICE_LABELS[search.trade]} in {search.area.name}
             <span className="text-muted-foreground">, {BUCKET_LABELS[search.bucket].toLowerCase()}</span>
           </button>
           <button
             type="button"
-            aria-label={`Remove the search ${TRADE_LABELS[search.trade]} in ${search.area.name}`}
+            aria-label={`Remove the search ${TRADE_CHOICE_LABELS[search.trade]} in ${search.area.name}`}
             onClick={() => remove.mutate(search.id)}
             className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
           >
@@ -195,7 +196,7 @@ function Results({
   open,
 }: {
   area: Area;
-  trade: Trade;
+  trade: TradeChoice;
   bucket: Bucket;
   open: (changes: Record<string, string>) => void;
 }) {
@@ -272,7 +273,7 @@ function Results({
       )}
       {data.items.length === 0 ? (
         <EmptyState
-          title={`No ${TRADE_LABELS[trade].toLowerCase()} here`}
+          title={`No ${trade === "all" ? "businesses" : TRADE_LABELS[trade].toLowerCase()} here`}
           text="Try another kind of business, a nearby area, or the other tabs."
         />
       ) : (
@@ -281,6 +282,7 @@ function Results({
             <PlaceRow
               key={place.id}
               place={place}
+              showTrade={trade === "all"}
               saving={savePlace.isPending}
               onSave={() =>
                 savePlace.mutate(

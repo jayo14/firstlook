@@ -40,6 +40,8 @@ export const TRADES = [
   "spas",
 ] as const;
 export type Trade = (typeof TRADES)[number];
+/** What a search can look for: one kind of business, or every kind. */
+export type TradeChoice = Trade | "all";
 
 export const ACCENTS = ["rust", "forest", "ink", "plum"] as const;
 export type Accent = (typeof ACCENTS)[number];
@@ -262,6 +264,7 @@ export type Area = { id: string; name: string; label: string; status: "NEW" | "L
 export type FoundPlace = {
   id: string;
   name: string;
+  trades: Trade[];
   address: string;
   phone: string | null;
   is_mobile: boolean;
@@ -282,7 +285,7 @@ export type FinderPage = {
   checking: number;
 };
 
-export type SavedSearch = { id: string; trade: Trade; bucket: Bucket; area: Area };
+export type SavedSearch = { id: string; trade: TradeChoice; bucket: Bucket; area: Area };
 
 export const PAYMENT_STATUSES = ["DRAFT", "SENT", "DEPOSIT_PAID", "PAID_IN_FULL"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];

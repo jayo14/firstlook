@@ -146,6 +146,11 @@ test("setup ends with a real search and a first preview", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(1);
   await page.getByRole("button", { name: "Save lead" }).first().click();
   await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(2);
+
+  await page.getByLabel("Kind of business").selectOption("All kinds");
+  await expect(
+    page.getByText(/^(Hotels and short-lets|Real estate|Restaurants and caterers)\. /).first(),
+  ).toBeVisible();
   noErrors();
 });
 

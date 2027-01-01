@@ -9,6 +9,7 @@ import type {
   Opportunity,
   PaymentStatus,
   Trade,
+  TradeChoice,
 } from "@/lib/types";
 
 export const STATUS_LABELS: Record<LeadStatus, string> = {
@@ -42,6 +43,8 @@ export const TRADE_LABELS: Record<Trade, string> = {
   clinics: "Clinics and dentists",
   spas: "Spas",
 };
+
+export const TRADE_CHOICE_LABELS: Record<TradeChoice, string> = { all: "All kinds", ...TRADE_LABELS };
 
 export const OPPORTUNITY_LABELS: Record<Opportunity, string> = {
   no_website: "No website",

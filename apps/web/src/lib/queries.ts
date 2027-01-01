@@ -37,7 +37,7 @@ import type {
   RewriteFacts,
   SavedSearch,
   ToolKey,
-  Trade,
+  TradeChoice,
 } from "@/lib/types";
 
 export type LeadFilters = {
@@ -423,7 +423,7 @@ export function useDeletePayment(paymentId: string) {
 
 // Finder
 
-export type PlaceFilters = { area_id: string; trade: Trade; bucket: Bucket; mobile_only: boolean; page: number };
+export type PlaceFilters = { area_id: string; trade: TradeChoice; bucket: Bucket; mobile_only: boolean; page: number };
 
 /** Look an area up by name. Only on request: the lookup service does not allow searching while typing. */
 export function useFindAreas() {
@@ -469,7 +469,7 @@ export function useSavePlace() {
   const client = useQueryClient();
   const refresh = useRefreshLists();
   return useMutation({
-    mutationFn: (place: { place_id: string; trade: Trade; area_id: string }) =>
+    mutationFn: (place: { place_id: string; trade: TradeChoice; area_id: string }) =>
       api<Lead>("/finder/leads", { method: "POST", json: place }),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: keys.places }), refresh()]),
     onError: showError,
@@ -480,7 +480,7 @@ export function useSavedSearches() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: keys.savedSearches, queryFn: () => api<SavedSearch[]>("/finder/saved") });
   const add = useMutation({
-    mutationFn: (search: { area_id: string; trade: Trade; bucket: Bucket }) =>
+    mutationFn: (search: { area_id: string; trade: TradeChoice; bucket: Bucket }) =>
       api<SavedSearch[]>("/finder/saved", { method: "POST", json: search }),
     onSuccess: (saved) => client.setQueryData(keys.savedSearches, saved),
     onError: showError,
