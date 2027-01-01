@@ -21,6 +21,8 @@ def _create_celery() -> Celery:
         broker_transport_options={"visibility_timeout": 600, "socket_timeout": 5, "socket_connect_timeout": 5},
         # Fail fast when a web request queues a job and Redis is down.
         task_publish_retry_policy={"max_retries": 1, "interval_start": 0.1, "interval_max": 0.2},
+        # Looking for websites takes minutes, so it has its own worker. Sign-in emails must never wait behind it.
+        task_routes={"firstlook.check_sites": {"queue": "websites"}},
         timezone="UTC",
         beat_schedule={"purge-expired": {"task": "firstlook.purge_expired", "schedule": 900.0}},
     )

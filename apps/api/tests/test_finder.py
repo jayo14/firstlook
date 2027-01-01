@@ -450,3 +450,9 @@ async def test_saved_searches_belong_to_one_person(ada: AsyncClient, ben: AsyncC
     assert (await ben.get("/finder/saved")).json() == []
     assert (await ben.delete(f"/finder/saved/{saved[0]['id']}")).status_code == 404
     assert (await ada.delete(f"/finder/saved/{saved[0]['id']}")).status_code == 204
+
+
+def test_website_checks_do_not_hold_up_sign_in_emails() -> None:
+    router = tasks.celery_app.amqp.router
+    queues = {name: router.route({}, f"firstlook.{name}")["queue"].name for name in ("check_sites", "send_login_link")}
+    assert queues == {"check_sites": "websites", "send_login_link": "celery"}

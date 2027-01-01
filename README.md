@@ -31,7 +31,7 @@ Start each of these in its own terminal:
 
 ```sh
 cd apps/api && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload
-cd apps/api && uv run celery -A app.worker.celery_app worker --loglevel=info
+cd apps/api && uv run celery -A app.worker.celery_app worker --queues=celery,websites --loglevel=info
 cd apps/web && pnpm install && pnpm dev
 ```
 

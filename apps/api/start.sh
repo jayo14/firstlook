@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the API, the worker and the scheduler in one container. If either process
+# Runs the API, the workers and the scheduler in one container. If any process
 # ends, the container ends too, so the host restarts all of it.
 set -euo pipefail
 
@@ -15,7 +15,8 @@ if [ "$(id -u)" = "0" ]; then
 fi
 
 celery -A app.worker.celery_app worker --beat --schedule="$(mktemp -d)/beat" \
-  --concurrency="${WORKER_CONCURRENCY:-2}" --loglevel=info &
+  --queues=celery --hostname=main@%h --concurrency="${WORKER_CONCURRENCY:-2}" --loglevel=info &
+celery -A app.worker.celery_app worker --queues=websites --hostname=websites@%h --concurrency=1 --loglevel=info &
 uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --no-server-header --no-access-log \
   --timeout-graceful-shutdown 20 &
 
