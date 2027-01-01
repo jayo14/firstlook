@@ -158,15 +158,20 @@ test("setup ends with a real search and a first preview", async ({ page }) => {
   await page.getByRole("menuitemradio", { name: "All kinds" }).click();
   await expect(page.getByText(/^(Hotels and short-lets|Real estate|Private schools)\. /).first()).toBeVisible();
 
-  await page.getByRole("link", { name: "Add a key" }).click();
+  const results = page.url();
+  await page.goto("/app/settings?tab=ai");
   await page.getByRole("button", { name: "Add the Serper key" }).click();
   await page.getByLabel("Key", { exact: true }).fill("good-serper-key-1234");
   await page.keyboard.press("Enter");
   await expect(page.getByText(/2,490 credits left/)).toBeVisible();
-  await page.goBack();
-  await page.getByRole("button", { name: "Check ratings" }).click();
+  await page.goto(results);
+  // Ratings are kept for a month, so a run soon after another one finds them already there.
+  const first = page.getByText("4.5 from 132 reviews").first();
+  const check = page.getByRole("button", { name: "Check ratings" });
+  await expect(first.or(check).first()).toBeVisible();
+  if (await check.isVisible()) await check.click();
   await expect(page.getByText("Busy and well rated").first()).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByText("4.5 from 132 reviews").first()).toBeVisible();
+  await expect(first).toBeVisible();
   noErrors();
 });
 
@@ -231,10 +236,11 @@ test("a csv file is checked, fixed and imported", async ({ page }) => {
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByRole("heading", { name: "All 2 are ready" })).toBeVisible();
   await page.getByRole("button", { name: "Import 2 leads" }).click();
-  await expect(page.getByRole("link", { name: "Adeola Hall" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Adeola Hall/ })).toBeVisible();
   await page.getByLabel("Search leads by name").fill("short");
-  await expect(page.getByRole("link", { name: "Adeola Hall" })).toBeHidden();
-  await expect(page.getByRole("link", { name: "Short Number" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Adeola Hall/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^Short Number/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call now, Short Number" })).toHaveAttribute("href", /\/call$/);
 });
 
 test("form errors are shown next to their fields", async ({ page }) => {
@@ -352,8 +358,9 @@ test("public pages load without errors and send security headers", async ({ page
   expect(policy).toContain("'strict-dynamic'");
   expect(policy).toContain("frame-ancestors 'none'");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.getByRole("tab", { name: "Salon and food" }).click();
-  await expect(page.getByLabel("Example Salon and food preview")).toBeVisible();
+  await page.getByRole("tab", { name: "Professional firms" }).click();
+  await expect(page.getByText("Law firms")).toBeVisible();
+  await expect(page.getByLabel("Example School and training preview")).toBeVisible();
   noErrors();
   expect((await page.goto("/p/no-such-page"))?.status()).toBe(404);
 });
