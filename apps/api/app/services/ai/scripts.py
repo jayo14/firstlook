@@ -9,6 +9,7 @@ from pydantic import BaseModel, StringConstraints, ValidationError
 from app.models import Lead, Opportunity, User
 from app.services.ai.run import Task, UnusableReply, read_json
 from app.services.ai.writing import CLAIMS, NICHES
+from app.services.pitch import google_numbers, is_well_reviewed
 
 _PROBLEMS = {
     Opportunity.NO_WEBSITE: "No working website was found for them.",
@@ -39,6 +40,8 @@ class Script(BaseModel):
 
 
 def collect_script_facts(user: User, lead: Lead, has_preview: bool) -> dict[str, Any]:
+    numbers = google_numbers(lead)
+    nearby = ", ".join(f"{item.rating} stars from {item.reviews} reviews" for item in numbers.nearby) if numbers else ""
     facts = {
         "freelancer": user.display_name,
         "brand": user.brand_name,
@@ -46,6 +49,8 @@ def collect_script_facts(user: User, lead: Lead, has_preview: bool) -> dict[str,
         "type": NICHES[lead.niche],
         "area": lead.area,
         "problem": _PROBLEMS[Opportunity(lead.opportunity)],
+        "on_google": f"{lead.rating} stars from {lead.reviews} reviews" if numbers or is_well_reviewed(lead) else "",
+        "top_places_nearby_on_google": nearby,
         "stage": lead.status,
         "preview": "A preview page is ready to send to their phone." if has_preview else "",
         "price": f"{lead.currency} {lead.deal_value:,.0f}" if lead.deal_value else "",

@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from app.models import Channel, Lead, Opportunity, PitchKind, ProfileKind, User
 from app.schemas import PREVIEW_LINK_TOKEN, Audit, Checks
@@ -65,6 +66,10 @@ _FOLLOW_UPS_WITHOUT_PREVIEW = {
     2: "I wrote to you last week about [Business name]. I will not keep messaging you about it. "
     "If you want help with it, now or later, reply here.",
 }
+# Numbers from Google change, so a message only repeats recent ones.
+_NUMBERS_LAST = timedelta(days=30)
+_MANY_REVIEWS = 20
+_GOOD_RATING = 4
 _TOKEN = re.compile(r"\[(Your name|Your brand|Your number|Business name|Area|Preview link)\]")
 
 
@@ -72,6 +77,31 @@ _TOKEN = re.compile(r"\[(Your name|Your brand|Your number|Business name|Area|Pre
 class Message:
     subject: str
     body: str
+
+
+def google_numbers(lead: Lead) -> Audit | None:
+    """The lead's own numbers and the ones nearby, when Google was read lately."""
+    if not lead.rated_at or lead.rated_at < datetime.now(UTC) - _NUMBERS_LAST or lead.rating is None:
+        return None
+    if not lead.nearby:
+        return None
+    return Audit.model_validate(
+        {
+            "own": {"rating": lead.rating, "reviews": lead.reviews},
+            "nearby": [{"rating": item["rating"], "reviews": item["reviews"]} for item in lead.nearby],
+            "checked_on": lead.rated_at.date(),
+        }
+    )
+
+
+def is_well_reviewed(lead: Lead) -> bool:
+    return bool(
+        lead.rated_at
+        and lead.rated_at > datetime.now(UTC) - _NUMBERS_LAST
+        and lead.rating is not None
+        and lead.rating >= _GOOD_RATING
+        and (lead.reviews or 0) >= _MANY_REVIEWS
+    )
 
 
 def _review_gap(audit: Audit) -> str:
@@ -107,6 +137,20 @@ def _opener(kind: ProfileKind, lead: Lead, audit: Audit | None) -> str:
     opportunity = Opportunity(lead.opportunity)
     who = "This is [Your name] from [Your brand]." if kind is ProfileKind.AGENCY else "My name is [Your name]."
     problem, question = _OPENERS[opportunity]
+    numbers = google_numbers(lead)
+    if audit is None and numbers and numbers.own.reviews < min(item.reviews for item in numbers.nearby):
+        audit = numbers
+    if opportunity is not Opportunity.FEW_REVIEWS and is_well_reviewed(lead):
+        # Praise that is true, then what those customers cannot find.
+        missing = (
+            "I could not find a website for it"
+            if opportunity is Opportunity.NO_WEBSITE
+            else "the website did not open for me"
+        )
+        problem = (
+            f"I came across [Business name] on Google. It has {lead.rating} stars from {lead.reviews:,} reviews, "
+            f"but {missing}."
+        )
     if opportunity is Opportunity.FEW_REVIEWS and audit:
         problem = f"I came across [Business name] on Google. {_review_gap(audit)}"
     return f"Good day. {who} {problem}\n\n{question}"
