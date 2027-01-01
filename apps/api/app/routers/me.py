@@ -139,7 +139,7 @@ async def read_dashboard(user: CurrentUser, db: Db) -> DashboardOut:
                 Lead.status.in_([LeadStatus.FOUND, LeadStatus.PREVIEW_READY]),
                 Lead.phone.is_not(None),
                 Lead.found_website.is_(None),
-            ).order_by(Lead.created_at)
+            ).order_by(Lead.reviews.desc().nulls_last(), Lead.created_at)
         ),
         recent=[_event_out(event, name) for event, name in recent],
     )

@@ -31,6 +31,7 @@ from app.schemas import (
     LeadOut,
     LeadPage,
     LeadUpdate,
+    ListedLead,
     PitchCreate,
     PitchDraft,
     PreviewContent,
@@ -39,6 +40,7 @@ from app.services import leads as service
 from app.services.events import advance, log, schedule_after_message, schedule_after_missed_call
 from app.services.finder.verify import verify_lead
 from app.services.jobs import enqueue
+from app.services.next_step import most_urgent_first, next_step
 from app.services.pitch import missing_checks, write_message
 from app.services.previews import preview_url
 from app.worker.tasks import delete_photo_files
@@ -71,16 +73,16 @@ async def list_leads(
         filters.append(Lead.area == area)
 
     total = await db.scalar(select(func.count()).select_from(Lead).where(*filters)) or 0
-    rows = await db.scalars(
-        select(Lead)
+    rows = await db.execute(
+        select(Lead, next_step())
         .where(*filters)
-        .order_by(Lead.created_at.desc(), Lead.id)
+        .order_by(*most_urgent_first())
         .limit(page_size)
         .offset((page - 1) * page_size)
     )
     areas = await db.scalars(select(Lead.area).where(Lead.user_id == user.id).distinct().order_by(Lead.area))
     return LeadPage(
-        items=[LeadOut.model_validate(row) for row in rows],
+        items=[ListedLead(**LeadOut.model_validate(lead).model_dump(), next_step=step) for lead, step in rows],
         total=total,
         page=page,
         page_size=page_size,

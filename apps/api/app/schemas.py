@@ -39,6 +39,7 @@ from app.models import (
     SiteState,
 )
 from app.services.finder.trades import ALL_TRADES, TRADES
+from app.services.next_step import NextStep
 
 PREVIEW_LINK_TOKEN = "[Preview link]"  # noqa: S105
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -333,8 +334,12 @@ class LeadOut(Output):
     created_at: datetime
 
 
+class ListedLead(LeadOut):
+    next_step: NextStep
+
+
 class LeadPage(BaseModel):
-    items: list[LeadOut]
+    items: list[ListedLead]
     total: int
     page: int
     page_size: int
