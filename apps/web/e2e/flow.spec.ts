@@ -351,6 +351,34 @@ test("ai keys are tested, kept private, and the next provider takes over", async
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
+test("public pages can be read without running scripts", async ({ request }) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const pages = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
+  expect(pages).toHaveLength(7);
+  for (const url of pages) {
+    const response = await request.get(new URL(url).pathname);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(html).toContain(`<link rel="canonical" href="${url.replace(/\/$/, "")}`);
+    expect(html).toContain('property="og:image"');
+    const [, data] = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? [];
+    expect(JSON.parse(data)["@graph"].length).toBeGreaterThanOrEqual(4);
+  }
+  // Closed answers and tabs, and spaces between the words of the large sentence.
+  const home = await (await request.get("/")).text();
+  expect(home).toContain("Not while it is a concept.");
+  expect(home).toContain("Law firms");
+  expect(home.replace(/<[^>]+>/g, "")).toContain("You look for clients all day.");
+
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("User-agent: OAI-SearchBot");
+  expect(robots).toMatch(/Sitemap: http.*\/sitemap\.xml/);
+  expect(robots).not.toMatch(/^Disallow: \/(app)?$/m);
+  expect(await (await request.get("/llms.txt")).text()).toContain("# FirstLook");
+  expect(await (await request.get("/sign-in")).text()).toContain('content="noindex');
+});
+
 test("public pages load without errors and send security headers", async ({ page }) => {
   const noErrors = watchErrors(page);
   const response = await page.goto("/");
