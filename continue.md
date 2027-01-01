@@ -6,7 +6,7 @@ Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The 
 
 **Newest change, 2027-01-01: only businesses that need a website can be saved as leads.** Before, saving one from the "Has a website" tab labelled it "No website". Email services, short links and the company register no longer count as a website, and a business email such as `info@name.ng` is checked for a website. In Ikorodu, 268 of 358 have no website, 45 have a broken one, 5 an insecure one and 40 a working one. 
 
-**FirstLook looks for missing websites itself.** `services/finder/search.py` tries the email's domain and likely addresses made from the name. This runs in the background after a search, and again when a lead is saved. `services/finder/verify.py` then searches Google if the person has a Serper key, which costs up to 2 searches for each business and is remembered for 30 days. When Google shows nothing, "No working website" is ticked for them. In a sample of 60 Ikorodu businesses listed without a website, 5 had one, Domino's among them. Of 34 known sites that load, names alone found 8, and many of the rest are on free hosts. The Google step is tested with stand-in answers only, never with a real key. Leads added by hand or by CSV are not searched yet.
+**FirstLook looks for missing websites itself.** `services/finder/search.py` tries the email's domain and likely addresses made from the name. This runs in the background after a search, and again when a lead is saved. `services/finder/verify.py` then searches Google if the person has a Serper key, which costs up to 2 searches for each business and is remembered for 30 days. When Google shows nothing, "No working website" is ticked for them. In a sample of 60 Ikorodu businesses listed without a website, 5 had one, Domino's among them. Of 34 known sites that load, names alone found 8, and many of the rest are on free hosts. The Google step is tested with stand-in answers only, never with a real key. Leads added by hand or by CSV are checked when their Check step is first opened, and the page shows what was found.
 
 **Website checks have their own worker and queue, `websites`.** In the shared queue they held up sign-in emails. `start.sh` starts both workers, so the container uses more memory.
 
@@ -29,7 +29,7 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 
 | Check | Result |
 | --- | --- |
-| API tests, plain and superuser login | 260 passed on each |
+| API tests, plain and superuser login | 262 passed on each |
 | API ruff, mypy, dependency audit | clean |
 | Web types, eslint, format, build, audit | clean |
 | Browser tests | 7 passed with `--workers=2`. With more at once, clicks timed out on this machine |
@@ -38,7 +38,7 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 ## Not proven yet
 
 - A real key for each provider, and whether the free labels match what each account is charged.
-- Migrations `0003` to `0007` on a database that already has leads.
+- Migrations `0003` to `0008` on a database that already has leads.
 - Dragging on a real touch screen.
 
 ## Waiting for the user
