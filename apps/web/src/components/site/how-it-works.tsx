@@ -19,7 +19,7 @@ function Row({ name, area, note }: { name: string; area: string; note: string })
 const STEPS: { title: string; text: string; panel: ReactNode }[] = [
   {
     title: "Find the business",
-    text: "Pick an area, then one kind of business or all eight. See who has no website or a broken one, with the phone number, email or page to reach them. You can also add your own, or upload a CSV.",
+    text: "Pick an area, then one kind of business or all fourteen. Each can pay for a website and would save work with one. See who has none, or a broken one, with the phone number, email or page to reach them. You can also add your own, or upload a CSV.",
     panel: (
       <div className="flex w-full flex-col gap-2.5">
         <Row name="Tola's Kitchen" area="Yaba" note="No website" />
@@ -30,7 +30,7 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
   },
   {
     title: "Know they need it",
-    text: "Before you save a business you found here, FirstLook looks for a website the listing missed. It tries their email, likely addresses, and Google if you connect Serper. If one works, they are not a lead.",
+    text: "Before you save a business you found here, FirstLook looks for a website the listing missed. It tries their email, likely addresses, and Google if you connect Serper. If one works, they are not a lead. With Serper you also see their Google rating beside the top places nearby.",
     panel: (
       <div className="flex w-full flex-col gap-2.5">
         <div className="rounded-3xl bg-card p-5">

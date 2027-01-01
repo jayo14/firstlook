@@ -129,7 +129,8 @@ export default function LandingPage() {
             Templates made for a phone
           </h2>
           <p className="max-w-[46ch] text-lg leading-relaxed text-pretty text-muted-foreground">
-            Three of the five are here. Clinics and spas have their own, and so do hotels and short-lets.
+            Three of the eleven are here. Schools, clinics, hotels, law firms, builders and travel agencies have their
+            own too.
           </p>
           <Templates />
         </section>
