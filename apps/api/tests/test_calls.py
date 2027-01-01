@@ -11,7 +11,6 @@ from tests.conftest import add_lead, publish_preview
 from tests.fake_ai import FakeAi
 from tests.test_ai_providers import connect
 
-
 A, B = "openai/gpt-oss-120b", "qwen/qwen3-32b"
 
 
