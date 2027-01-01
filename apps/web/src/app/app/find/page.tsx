@@ -268,7 +268,8 @@ function Results({
       </div>
       {unchecked > 0 && (
         <p role="status" className="text-muted-foreground">
-          Checking {unchecked} {unchecked === 1 ? "website" : "websites"}. Broken ones will move to their own tab.
+          Looking for a website for {unchecked} {unchecked === 1 ? "business" : "businesses"}. Any that have one will
+          leave this list.
         </p>
       )}
       {data.items.length === 0 ? (
@@ -284,6 +285,7 @@ function Results({
               place={place}
               showTrade={trade === "all"}
               saving={savePlace.isPending}
+              checking={savePlace.isPending && savePlace.variables.place_id === place.id}
               onSave={() =>
                 savePlace.mutate(
                   { place_id: place.id, trade, area_id: area.id },

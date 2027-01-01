@@ -30,11 +30,14 @@ export function PlaceRow({
   place,
   showTrade,
   saving,
+  checking,
   onSave,
 }: {
   place: FoundPlace;
   showTrade: boolean;
   saving: boolean;
+  /** This one is being saved, which starts with a last look for a website. */
+  checking: boolean;
   onSave: () => void;
 }) {
   const problem = place.site_state !== "working" && place.site_state !== "unchecked";
@@ -82,11 +85,11 @@ export function PlaceRow({
         </Button>
       ) : problem ? (
         <Button variant="outline" disabled={saving} onClick={onSave}>
-          Save lead
+          {checking ? "Checking" : "Save lead"}
         </Button>
       ) : (
         <span className="text-sm text-muted-foreground">
-          {place.site_state === "working" ? "Not a lead" : "Checking first"}
+          {place.site_state === "working" ? "Not a lead" : "Checking"}
         </span>
       )}
     </li>

@@ -138,14 +138,15 @@ test("setup ends with a real search and a first preview", async ({ page }) => {
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(/in Ikorodu have no website/)).toBeVisible({ timeout: 180_000 });
   await page.getByRole("button", { name: "Make its preview" }).first().click();
-  await expect(page.getByLabel("Live preview")).toBeVisible();
+  // Saving starts with a last look for a website, on the real web.
+  await expect(page.getByLabel("Live preview")).toBeVisible({ timeout: 40_000 });
 
   await page.goto("/app/find");
   await page.getByLabel("Area").fill("Ikorodu");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(1);
   await page.getByRole("button", { name: "Save lead" }).first().click();
-  await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Open lead" })).toHaveCount(2, { timeout: 40_000 });
 
   await page.getByLabel("Kind of business").selectOption("All kinds");
   await expect(

@@ -471,7 +471,8 @@ export function useSavePlace() {
   return useMutation({
     mutationFn: (place: { place_id: string; trade: TradeChoice; area_id: string }) =>
       api<Lead>("/finder/leads", { method: "POST", json: place }),
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: keys.places }), refresh()]),
+    // A business that turns out to have a website is refused, and leaves the list.
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: keys.places }), refresh()]),
     onError: showError,
   });
 }
