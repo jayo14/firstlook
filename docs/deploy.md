@@ -17,7 +17,8 @@ one of them stops.
 - The repository on GitHub.
 - A Pxxl account on **Plus** or higher. Free has no databases or volumes.
 - A [Resend](https://resend.com) account with your domain verified. Without it, nobody can sign in.
-- The address people will use, for example `https://firstlook.app`. Both sides need it.
+- A domain you own, written here as `yourdomain.com`. Both sides need it. Do not use
+  `firstlook.app` unless you bought it: on 2027-01-01 it showed a parked page.
 - One secret that both sides share:
 
   ```sh
@@ -55,12 +56,12 @@ Add these variables. For the two databases, type `${{` in the value field and pi
 | `ENVIRONMENT` | `production` |
 | `DATABASE_URL` | reference to PostgreSQL |
 | `REDIS_URL` | reference to Redis |
-| `WEB_ORIGIN` | `https://firstlook.app` |
+| `WEB_ORIGIN` | `https://yourdomain.com` |
 | `PROXY_SECRET` | the shared secret |
 | `KEY_ENCRYPTION_KEYS` | the output of `echo "1:$(openssl rand -base64 32)"` |
 | `EMAIL_BACKEND` | `resend` |
 | `RESEND_API_KEY` | your Resend key |
-| `EMAIL_FROM` | `FirstLook <login@firstlook.app>` |
+| `EMAIL_FROM` | `FirstLook <login@yourdomain.com>` |
 
 Deploy, then open `https://<your-pxxl-address>/health/ready`. It should answer `{"status":"ok"}`.
 
@@ -86,7 +87,7 @@ Import the same repository:
 | --- | --- |
 | `API_URL` | `https://<your-pxxl-address>` |
 | `API_PROXY_SECRET` | the same shared secret |
-| `SITE_URL` | `https://firstlook.app` |
+| `SITE_URL` | `https://yourdomain.com` |
 
 Deploy, then add your domain. `SITE_URL` here and `WEB_ORIGIN` on Pxxl must be the address in the browser, exactly.
 
@@ -114,3 +115,17 @@ Deploy, then add your domain. `SITE_URL` here and `WEB_ORIGIN` on Pxxl must be t
 - **To change `KEY_ENCRYPTION_KEYS`**, put the new one beside the old one, as in `2:<new>,1:<old>`. Each saved key moves to
   the new one the next time it is used, so keep the old one for as long as people may come back.
 - **To change the shared secret**, update both sides, redeploy both, and expect errors between the two deploys.
+
+## After a deploy: search engines
+
+`SITE_URL` decides every canonical address, the sitemap, `robots.txt`, `llms.txt` and the structured data, so set it
+before anything else here.
+
+1. Open `/robots.txt`, `/sitemap.xml` and `/llms.txt`, and check that they show your own domain.
+2. Add the domain in [Google Search Console](https://search.google.com/search-console) and submit `/sitemap.xml`.
+3. Do the same in [Bing Webmaster Tools](https://www.bing.com/webmasters), which other search engines also read.
+4. Test the home page and one guide in the [Rich Results Test](https://search.google.com/test/rich-results).
+5. Run [PageSpeed Insights](https://pagespeed.web.dev) on both. Real visitor data appears there after some weeks.
+
+When the words on a public page change, change its `updated` date in `apps/web/src/lib/site.ts` too. To keep the site
+out of AI training, change `ALLOW_AI_TRAINING` in `apps/web/src/app/robots.txt/route.ts`.
