@@ -1,8 +1,8 @@
 import type { StaticImageData } from "next/image";
 
 import carPhoto from "@/assets/photos/car.webp";
+import classroomPhoto from "@/assets/photos/classroom.webp";
 import hallPhoto from "@/assets/photos/event-hall.webp";
-import jollofPhoto from "@/assets/photos/jollof.webp";
 import type { PreviewPageProps, PreviewPhoto } from "@/components/preview/preview-page";
 import type { Niche } from "@/lib/types";
 
@@ -14,27 +14,23 @@ function photo(image: StaticImageData): PreviewPhoto {
 
 const blank = { capacity: "", hours: "", address: "", map_url: null, items: [], features: [] };
 
-export type ExampleNiche = Extract<Niche, "event_centre" | "car_property" | "salon_food">;
+export type ExampleNiche = Extract<Niche, "event_centre" | "car_property" | "school">;
 
 export const EXAMPLES: Record<ExampleNiche, PreviewPageProps> = {
-  salon_food: {
-    template: "salon_food",
-    businessName: "Tola's Kitchen",
-    area: "Yaba",
+  school: {
+    template: "school",
+    businessName: "Adunni Heights School",
+    area: "Ikeja",
     phone: "",
     isConcept: true,
-    photos: [photo(jollofPhoto)],
+    photos: [photo(classroomPhoto)],
     content: {
       ...blank,
-      headline: "Lunch in Yaba, ready when you are",
-      subheadline: "Send your order on WhatsApp, then pick it up hot.",
-      about: "Tola's Kitchen cooks Nigerian food in Yaba. Send a message to order for yourself or for the office.",
-      items: [
-        { name: "Jollof rice and plantain", detail: "", price: "", is_sample: false },
-        { name: "Ofada rice and ayamase", detail: "", price: "", is_sample: false },
-      ],
-      hours: "Monday to Saturday",
-      accent: "rust",
+      headline: "See the school before you choose",
+      subheadline: "Ask about admission and fees on WhatsApp, or book a visit.",
+      about: "Adunni Heights School teaches nursery to senior secondary in Ikeja.",
+      features: ["Nursery, primary and secondary", "School bus", "After-school lessons"],
+      accent: "forest",
     },
   },
   event_centre: {
@@ -51,7 +47,7 @@ export const EXAMPLES: Record<ExampleNiche, PreviewPageProps> = {
       about: "Adeola Hall hosts weddings, birthdays and company events in Ikorodu.",
       features: ["Changing room", "Standby generator", "Parking inside the compound"],
       capacity: "300 guests",
-      accent: "forest",
+      accent: "plum",
     },
   },
   car_property: {

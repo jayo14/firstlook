@@ -1,46 +1,32 @@
-import { ArrowUpRightIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
-import stallPhoto from "@/assets/photos/market-stall.webp";
-import sellerPhoto from "@/assets/photos/onion-seller.webp";
-import { PhoneFrame } from "@/components/preview/phone-frame";
-import { PreviewPage } from "@/components/preview/preview-page";
-import { EXAMPLES } from "@/components/site/examples";
+import laughingPhoto from "@/assets/photos/laughing.webp";
+import "@fontsource-variable/newsreader";
+import "@fontsource-variable/newsreader/wght-italic.css";
 import { Faq } from "@/components/site/faq";
+import { Hero } from "@/components/site/hero";
 import { HowItWorks } from "@/components/site/how-it-works";
 import { Logo } from "@/components/site/logo";
-import { Templates } from "@/components/site/templates";
+import { PreviewRow } from "@/components/site/preview-row";
+import { StartButton } from "@/components/site/start-button";
+import { WhoPays } from "@/components/site/who-pays";
+import { WorksWith } from "@/components/site/works-with";
 import { Button } from "@/components/ui/button";
 
 const WORRY =
-  "You message a business. You describe a website they cannot picture. Then you wait for a reply that does not come.";
+  "You look for clients all day. One already has a website. One cannot pay. And when the right one picks up, you do not know what to say.";
+
+const HEADING =
+  "max-w-[14ch] text-[clamp(2.9rem,6.2vw,6rem)] leading-[0.95] font-medium tracking-[-0.055em] text-balance";
+const SERIF = "font-serif font-normal tracking-[-0.04em] text-primary";
 
 const LINKS = [
   { href: "#how", label: "How it works" },
-  { href: "#templates", label: "Templates" },
+  { href: "#who", label: "Who it finds" },
+  { href: "#previews", label: "Previews" },
   { href: "#price", label: "Price" },
 ];
-
-function StartButton({ children, light = false }: { children: string; light?: boolean }) {
-  return (
-    <Button
-      asChild
-      size="lg"
-      variant={light ? "secondary" : "default"}
-      className="group h-14 pr-2 pl-7 has-[>svg]:pr-2"
-    >
-      <Link href="/sign-in">
-        {children}
-        <span
-          className={`ml-2 flex size-10 items-center justify-center rounded-full transition-transform duration-500 ease-settle group-hover:rotate-45 ${light ? "bg-primary text-primary-foreground" : "bg-primary-foreground/15"}`}
-        >
-          <ArrowUpRightIcon />
-        </span>
-      </Link>
-    </Button>
-  );
-}
 
 export default function LandingPage() {
   return (
@@ -68,43 +54,8 @@ export default function LandingPage() {
       </header>
 
       <main className="overflow-x-clip">
-        <section className="mx-auto grid max-w-[88rem] items-center gap-x-28 gap-y-14 px-5 pt-32 pb-28 sm:px-10 lg:grid-cols-[1fr_minmax(0,34rem)] lg:pt-28">
-          <div className="flex flex-col gap-8">
-            <h1 className="text-[clamp(3.25rem,6.6vw,6.75rem)] leading-[0.93] font-medium tracking-[-0.055em] text-balance">
-              Pitch with the website already made
-            </h1>
-            <p className="max-w-[42ch] text-xl leading-relaxed text-pretty text-muted-foreground">
-              FirstLook finds local businesses with no working website, and prepares the call script, the message and a
-              live preview. You make the call and press send.
-            </p>
-            <div>
-              <StartButton>Find your first lead</StartButton>
-            </div>
-          </div>
-          <div className="relative">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-[2.5rem] lg:h-[calc(100svh-9rem)] lg:max-h-[52rem] lg:min-h-[38rem] lg:w-full">
-              <Image
-                src={stallPhoto}
-                alt="A smiling trader in a pink headwrap at her market stall"
-                fill
-                priority
-                placeholder="blur"
-                sizes="(min-width: 1024px) 34rem, 100vw"
-                className="object-cover object-[60%_20%]"
-              />
-            </div>
-            <PhoneFrame
-              width={236}
-              label="Example preview for a kitchen"
-              className="absolute -bottom-14 left-4 h-[29rem] origin-bottom-left max-sm:scale-[0.6] sm:-bottom-10 lg:-left-28"
-            >
-              <PreviewPage embedded {...EXAMPLES.salon_food} />
-            </PhoneFrame>
-            <div className="absolute right-4 bottom-4 max-w-40 rounded-3xl rounded-br-lg bg-[#faf8f5]/75 p-4 text-sm leading-snug ring-1 ring-white/40 backdrop-blur-xl sm:right-6 sm:bottom-6 sm:max-w-60 sm:text-[15px]">
-              I made a preview for Tola&apos;s Kitchen. Can you open it on your phone?
-            </div>
-          </div>
-        </section>
+        <Hero />
+        <WorksWith />
 
         <section className="mx-auto max-w-6xl px-5 py-28 sm:px-10 sm:py-44">
           <p className="scroll-darken text-[clamp(2.1rem,5vw,4.5rem)] leading-[1.06] font-medium tracking-[-0.045em]">
@@ -122,17 +73,31 @@ export default function LandingPage() {
         </section>
 
         <section
-          id="templates"
+          id="who"
           className="mx-auto flex max-w-[88rem] scroll-mt-16 flex-col gap-10 px-5 py-24 sm:px-10 sm:py-36"
         >
-          <h2 className="max-w-[16ch] text-[clamp(2.75rem,5.6vw,5.25rem)] leading-[0.98] font-medium tracking-[-0.05em] text-balance">
-            Templates made for a phone
-          </h2>
-          <p className="max-w-[46ch] text-lg leading-relaxed text-pretty text-muted-foreground">
-            Three of the eleven are here. Schools, clinics, hotels, law firms, builders and travel agencies have their
-            own too.
-          </p>
-          <Templates />
+          <div className="grid items-end gap-x-16 gap-y-6 lg:grid-cols-[1fr_24rem]">
+            <h2 className={HEADING}>
+              Businesses that can <em className={SERIF}>pay you</em>
+            </h2>
+            <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
+              FirstLook searches fourteen kinds. One customer is worth a lot to each of them, and a website would take
+              work off their hands.
+            </p>
+          </div>
+          <WhoPays />
+        </section>
+
+        <section id="previews" className="mx-auto max-w-[88rem] scroll-mt-16 px-5 py-24 sm:px-10 sm:py-32">
+          <div className="grid items-end gap-x-16 gap-y-6 pb-16 lg:grid-cols-[1fr_24rem]">
+            <h2 className={HEADING}>
+              They see it before they <em className={SERIF}>decide</em>
+            </h2>
+            <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
+              Three of the eleven templates, with invented businesses. Scroll inside a phone to see the whole page.
+            </p>
+          </div>
+          <PreviewRow />
         </section>
 
         <section id="price" className="mx-auto max-w-[88rem] scroll-mt-16 px-5 py-24 sm:px-10">
@@ -177,7 +142,7 @@ export default function LandingPage() {
           <div className="grid lg:grid-cols-2">
             <div className="flex flex-col justify-between gap-16 p-8 sm:p-14">
               <p className="max-w-[12ch] text-[clamp(2.75rem,5.4vw,5.25rem)] leading-[0.97] font-medium tracking-[-0.05em]">
-                Someone near you needs this
+                Make the first call <em className="font-serif font-normal">today</em>
               </p>
               <div>
                 <StartButton light>Find your first lead</StartButton>
@@ -185,18 +150,18 @@ export default function LandingPage() {
             </div>
             <div className="relative aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[36rem]">
               <Image
-                src={sellerPhoto}
-                alt="A smiling onion seller serving a customer at a market"
+                src={laughingPhoto}
+                alt="A woman laughing on a phone call with a laptop in her hand"
                 fill
                 placeholder="blur"
                 sizes="(min-width: 1024px) 50vw, 100vw"
-                className="scroll-drift scale-110 object-cover object-[50%_18%]"
+                className="scroll-drift scale-110 object-cover object-[62%_30%]"
               />
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-8 pt-8 text-[15px] text-background/70 sm:px-14">
             <p>FirstLook, made in Lagos</p>
-            <nav aria-label="Footer" className="flex gap-6">
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 whitespace-nowrap sm:gap-x-6">
               {LINKS.map((link) => (
                 <a key={link.href} href={link.href} className="py-2 transition-colors hover:text-background">
                   {link.label}
