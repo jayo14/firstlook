@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { LeadSide } from "@/components/app/lead-side";
 import { PhotoGrid } from "@/components/app/photo-grid";
+import { WebsiteCheck } from "@/components/app/website-check";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { errorMessage } from "@/lib/api";
@@ -43,6 +44,7 @@ export default function CheckPage() {
   return (
     <div className="grid items-start gap-10 xl:grid-cols-[1.8fr_1fr] xl:gap-14">
       <div className="flex flex-col gap-10">
+        <WebsiteCheck lead={lead} />
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-medium tracking-[-0.02em]">Confirm these before you write</h2>
           <ul>

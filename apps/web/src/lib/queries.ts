@@ -200,6 +200,18 @@ export function useUpdateLead(id: string) {
   });
 }
 
+/** Look for a website of this business. It runs on its own once, so a failure shows on the page and not as a message. */
+export function useLookForWebsite(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Lead>(`/leads/${id}/website`, { method: "POST" }),
+    onSuccess: async (lead) => {
+      client.setQueryData(keys.lead(id), lead);
+      await client.invalidateQueries({ queryKey: keys.pitch(id) });
+    },
+  });
+}
+
 /** Move any lead to another stage. The board uses one of these for all of its cards. */
 export function useMoveLead() {
   const client = useQueryClient();

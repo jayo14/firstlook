@@ -92,6 +92,8 @@ export type Lead = {
   instagram_handle: string | null;
   facebook_url: string | null;
   existing_url: string | null;
+  found_website: string | null;
+  site_checked_at: string | null;
   status: LeadStatus;
   opportunity: Opportunity;
   source: "manual" | "csv" | "finder";
