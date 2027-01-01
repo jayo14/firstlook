@@ -246,6 +246,33 @@ async def test_websites_behind_emails_are_found(
     assert states == {"m1": ("working", "http://hidden.example/"), "m2": ("social", None), "m3": ("none", None)}
 
 
+async def test_all_kinds_are_searched_checked_and_saved_together(
+    ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kinds = {"h1": ("hotel", "hotel"), "s1": ("beauty_salon", "beauty_salon"), "e1": ("event_venue", "event_venue")}
+    rows = [
+        read(id=key, name=key, phones=[f"0803000003{n}"], basic=basic, primary=primary,
+             emails=None, websites=[f"https://{key}.example"] if key != "h1" else None)
+        for n, (key, (basic, primary)) in enumerate(kinds.items())
+    ]  # fmt: skip
+    monkeypatch.setattr(tasks, "read_places", lambda _: [row for row in rows if row])
+    monkeypatch.setattr(tasks, "check_site", lambda _: SiteState.BROKEN)
+    # More websites than one job takes are finished by the jobs after it.
+    monkeypatch.setattr(tasks, "_MAX_SITES", 1)
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    params = {"area_id": str(ikorodu), "trade": "all"}
+    await ada.post("/finder/sites/check", params=params)
+    found = (await ada.get("/finder/places", params=params)).json()
+    assert found["counts"] == {"no_website": 1, "broken_website": 2, "has_website": 0} and found["checking"] == 0
+    assert found["items"][0]["trades"] == ["hotels"]
+
+    body = {"place_id": "h1", "trade": "all", "area_id": str(ikorodu)}
+    assert (await ada.post("/finder/leads", json=body)).json()["niche"] == "hotel_shortlet"
+    saved = await ada.post("/finder/saved", json={"area_id": str(ikorodu), "trade": "all", "bucket": "no_website"})
+    assert saved.status_code == 201 and saved.json()[0]["trade"] == "all"
+    assert (await ada.get("/finder/places", params={**params, "trade": "circus"})).status_code == 422
+
+
 async def test_a_failed_load_can_be_tried_again(
     ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
 ) -> None:

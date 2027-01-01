@@ -29,6 +29,7 @@ from app.services.auth import issue_login_token
 from app.services.email import send_email
 from app.services.finder.overture import FoundPlace, read_places, site_from_email
 from app.services.finder.sites import check_site, network_works
+from app.services.finder.trades import ALL_TRADES
 from app.services.images import BadImageError, all_keys, original_key, render_variants, variant_key
 from app.services.storage import get_storage
 from app.worker.celery_app import celery_app
@@ -168,7 +169,7 @@ def _save_places(db: Session, places: list[FoundPlace]) -> None:
 
 @celery_app.task(name="firstlook.check_sites", soft_time_limit=280, time_limit=300)
 def check_sites(area_id: str, trade: str) -> None:
-    """Visit the unchecked websites of one kind of business in an area."""
+    """Visit the unchecked websites of one or every kind of business in an area."""
     old = datetime.now(UTC) - _RECHECK_AFTER
     with worker_session() as db:
         area = db.get(Area, uuid.UUID(area_id))
@@ -179,7 +180,7 @@ def check_sites(area_id: str, trade: str) -> None:
             .where(
                 Place.lon.between(area.west, area.east),
                 Place.lat.between(area.south, area.north),
-                Place.trades.contains([trade]),
+                *([] if trade == ALL_TRADES else [Place.trades.contains([trade])]),
                 (Place.site_state == SiteState.UNCHECKED) | (Place.site_checked_at < old),
             )
             .order_by(Place.confidence.desc())
@@ -204,6 +205,9 @@ def check_sites(area_id: str, trade: str) -> None:
                 db.commit()
         except SoftTimeLimitExceeded:
             pool.shutdown(wait=False, cancel_futures=True)
+            return
+    if len(rows) == _MAX_SITES:
+        check_sites.delay(area_id, trade)
 
 
 @celery_app.task(name="firstlook.purge_expired")

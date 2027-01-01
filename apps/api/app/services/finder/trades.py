@@ -61,6 +61,10 @@ TRADES: dict[str, Trade] = {
 }  # fmt: skip
 
 
+# What people pick to search every kind at once.
+ALL_TRADES = "all"
+
+
 def trades_for(*categories: str | None) -> list[str]:
     named = {category for category in categories if category}
     return [key for key, trade in TRADES.items() if trade.categories & named]

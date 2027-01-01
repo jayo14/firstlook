@@ -37,7 +37,7 @@ from app.models import (
     ProfileKind,
     SiteState,
 )
-from app.services.finder.trades import TRADES
+from app.services.finder.trades import ALL_TRADES, TRADES
 
 PREVIEW_LINK_TOKEN = "[Preview link]"  # noqa: S105
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -164,6 +164,10 @@ class MagicLinkRequest(Input):
 
 class VerifyRequest(Input):
     token: Annotated[str, StringConstraints(min_length=20, max_length=128)]
+
+
+def _known_search(value: str) -> str:
+    return value if value == ALL_TRADES else _known_trades([value])[0]
 
 
 def _known_trades(values: list[str]) -> list[str]:
@@ -554,6 +558,7 @@ class AreaOut(Output):
 class FoundPlaceOut(Output):
     id: str
     name: str
+    trades: list[str]
     address: str
     phone: str | None
     is_mobile: bool
@@ -577,13 +582,13 @@ class FinderPage(BaseModel):
 
 class FinderSave(Input):
     place_id: str = Field(min_length=1, max_length=80)
-    trade: Annotated[str, AfterValidator(lambda value: _known_trades([value])[0])]
+    trade: Annotated[str, AfterValidator(_known_search)]
     area_id: uuid.UUID
 
 
 class SavedSearchIn(Input):
     area_id: uuid.UUID
-    trade: Annotated[str, AfterValidator(lambda value: _known_trades([value])[0])]
+    trade: Annotated[str, AfterValidator(_known_search)]
     bucket: Bucket
 
 

@@ -22,7 +22,7 @@ from app.schemas import (
     SavedSearchOut,
 )
 from app.services.finder.areas import find_areas
-from app.services.finder.trades import TRADES
+from app.services.finder.trades import ALL_TRADES, TRADES
 from app.services.jobs import enqueue
 from app.services.leads import add_lead
 from app.worker.tasks import check_sites, load_area
@@ -41,7 +41,7 @@ _BUCKETS: dict[Bucket, ColumnElement[bool]] = {
 
 
 def _known_trade(trade: str) -> str:
-    if trade not in TRADES:
+    if trade != ALL_TRADES and trade not in TRADES:
         raise AppError(422, "invalid", "Choose a kind of business from the list.", fields={"trade": "Unknown"})
     return trade
 
@@ -89,7 +89,7 @@ def _inside(area: Area, trade: str) -> list[ColumnElement[bool]]:
     return [
         Place.lon.between(area.west, area.east),
         Place.lat.between(area.south, area.north),
-        Place.trades.contains([trade]),
+        *([] if trade == ALL_TRADES else [Place.trades.contains([trade])]),
     ]
 
 
@@ -147,7 +147,7 @@ def _place_out(place: Place, lead_id: uuid.UUID | None) -> FoundPlaceOut:
 
 @router.post("/sites/check", status_code=202)
 async def start_site_checks(area_id: uuid.UUID, trade: str, user: CurrentUser, db: Db) -> None:
-    """Check the websites of one kind of business in an area, to find the ones that are broken."""
+    """Check the websites of one or every kind of business in an area, to find the ones that are broken."""
     area = await _get_area(db, area_id)
     await enforce_limit("finder-sites", str(user.id), limit=60, window_seconds=3600)
     if not await enqueue(check_sites, str(area.id), _known_trade(trade)):
@@ -158,8 +158,9 @@ async def start_site_checks(area_id: uuid.UUID, trade: str, user: CurrentUser, d
 async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
     place = await db.get(Place, data.place_id)
     area = await _get_area(db, data.area_id)
-    if place is None or data.trade not in place.trades:
+    if place is None or data.trade not in {ALL_TRADES, *place.trades}:
         raise not_found("This business")
+    trade = place.trades[0] if data.trade == ALL_TRADES else data.trade
     # Leads are businesses that need a website. The first message says they have none, so it has to be true.
     if place.site_state == SiteState.UNCHECKED:
         raise AppError(409, "conflict", "The website is still being checked. Try again in a minute.")
@@ -171,7 +172,7 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         source=LeadSource.FINDER.value,
         place_id=place.id,
         business_name=place.name,
-        niche=TRADES[data.trade].niche.value,
+        niche=TRADES[trade].niche.value,
         area=area.name[:60],
         # A landline cannot be on WhatsApp, so it is kept in the notes instead.
         phone=place.phone if place.is_mobile else None,
