@@ -67,5 +67,5 @@ def most_urgent_first() -> list[ColumnElement[Any]]:
         # Among new ones, many reviews mean many customers, so they can pay.
         Lead.reviews.desc().nulls_last(),
         Lead.created_at.desc(),
-        Lead.id,
+        Lead.id.asc(),
     ]
