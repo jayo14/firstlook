@@ -23,22 +23,31 @@ The upgraded build is finished. After it, four steps were agreed. Designs and pl
 3. Personal previews from that research, automatic first, with screenshots as an optional extra.
 4. Own template links, then email checks.
 
-**Idea still open: a mostly autonomous FirstLook.** The user wants to only call, approve and decide. Ten modules were proposed: Scout, Cleaner, Researcher, Analyst, Builder, Inspector, Writer, Planner, Watcher and Learner, with one approval desk. FirstLook prepares, and the person does everything an owner sees or hears. Nothing is designed yet. The open question is what a normal morning with it looks like, and whether calls or messages are the main route. Lead research is built so that a schedule can start it later.
+**The direction, set by the user on 2027-01-01:** FirstLook prepares everything. The freelancer only makes the cold call, forwards messages and decides, and can ask FirstLook for a script at any time. Calls come first, and messages support them.
+
+Built from that, and from a video on cold outreach the user shared (lead with their problem, ask one question, listen, let them count the cost, accept a no, follow up two or three times, keep the numbers up):
+
+- **First message** (`opener`): one problem and one question, with no link. The preview goes in a second message, when they answer. Follow-ups mention a preview only if one was sent.
+- **Call step** on every lead: a script (`web/src/lib/call-script.ts`), a button to call, and four results that plan the next step.
+- **Ask for a script** (`api/app/services/ai/scripts.py`): the person describes the moment and their AI writes the words. Invented numbers and claims are refused. Tested with stand-in AI only.
+- **Your calls** on the home page, and "Make it now" for a preview that is missing.
+
+Not built yet: finding new businesses on a schedule, so a fresh list waits every morning, and preparing previews before they are asked for.
 
 **Photos:** these leads have no website, so photos come mostly from Facebook. In Ikorodu, 354 of 358 businesses list a Facebook page and 2 list an Instagram name. The trial tests that first. If Firecrawl and Serper both fail, try a service that reads public Facebook pages before planning the main build.
 
 | Check | Result |
 | --- | --- |
-| API tests, plain and superuser login | 262 passed on each |
+| API tests, plain and superuser login | 273 passed on each |
 | API ruff, mypy, dependency audit | clean |
 | Web types, eslint, format, build, audit | clean |
-| Browser tests | 7 passed with `--workers=2`. With more at once, clicks timed out on this machine |
+| Browser tests | 8 passed with `--workers=2`. With more at once, clicks timed out on this machine |
 | Made-up keys against the six real providers | all refused, nothing saved |
 
 ## Not proven yet
 
 - A real key for each provider, and whether the free labels match what each account is charged.
-- Migrations `0003` to `0008` on a database that already has leads.
+- Migrations `0003` to `0009` on a database that already has leads.
 - Dragging on a real touch screen.
 
 ## Waiting for the user
