@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Article, DataTable } from "@/components/site/article";
-import { ABOUT, pageMetadata, PRIVACY, REPOSITORY } from "@/lib/site";
+import { ABOUT, CONTACT_EMAIL, pageMetadata, PRIVACY } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata(PRIVACY);
 
@@ -57,9 +57,8 @@ export default function PrivacyPage() {
       <h2>How do you get your data removed?</h2>
       <p>
         You can delete a lead, with its photos and preview, and remove any key at any time. There is no button to delete
-        a whole account yet. Ask for it on <a href={`${REPOSITORY}/issues`}>GitHub</a>, without writing your email
-        address there, because issues are public. More about who makes FirstLook is on the{" "}
-        <Link href={ABOUT.path}>about page</Link>.
+        a whole account yet. Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> from the address you sign
+        in with, and ask for it. More about who makes FirstLook is on the <Link href={ABOUT.path}>about page</Link>.
       </p>
     </Article>
   );

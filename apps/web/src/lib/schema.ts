@@ -1,5 +1,5 @@
 import type { Question } from "@/components/site/questions";
-import { absoluteUrl, GUIDES, HOME, REPOSITORY, type SitePage } from "@/lib/site";
+import { absoluteUrl, CONTACT_EMAIL, GUIDES, HOME, REPOSITORY, type SitePage } from "@/lib/site";
 
 /** Structured data. Everything here repeats what a visitor can read on the same page. */
 type Node = Record<string, unknown>;
@@ -14,6 +14,7 @@ const organization = (): Node => ({
   url: absoluteUrl("/"),
   logo: absoluteUrl("/icon-512.png"),
   sameAs: [REPOSITORY],
+  contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: CONTACT_EMAIL },
 });
 
 const website = (): Node => ({

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Article } from "@/components/site/article";
-import { ABOUT, GUIDES, pageMetadata, PRIVACY, REPOSITORY } from "@/lib/site";
+import { ABOUT, CONTACT_EMAIL, GUIDES, pageMetadata, PRIVACY, REPOSITORY } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata(ABOUT);
 
@@ -38,9 +38,9 @@ export default function AboutPage() {
       </p>
       <h2>How do you reach us?</h2>
       <p>
-        Open an issue on <a href={`${REPOSITORY}/issues`}>GitHub</a>, where the code is also public. Issues can be read
-        by anyone, so leave out personal details. What FirstLook keeps about you is on the{" "}
-        <Link href={PRIVACY.path}>privacy page</Link>.
+        Write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. To report a fault in the code, you can also
+        open an issue on <a href={`${REPOSITORY}/issues`}>GitHub</a>, where anyone can read it. What FirstLook keeps
+        about you is on the <Link href={PRIVACY.path}>privacy page</Link>.
       </p>
     </Article>
   );

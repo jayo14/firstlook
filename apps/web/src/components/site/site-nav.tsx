@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Logo } from "@/components/site/logo";
 import { Button } from "@/components/ui/button";
-import { ABOUT, FIND_GUIDE, GUIDES, LAGOS_GUIDE, PRIVACY, REPOSITORY, SCRIPT_GUIDE } from "@/lib/site";
+import { ABOUT, FIND_GUIDE, CONTACT_EMAIL, GUIDES, LAGOS_GUIDE, PRIVACY, REPOSITORY, SCRIPT_GUIDE } from "@/lib/site";
 
 const LINKS = [
   { href: "/#how", label: "How it works" },
@@ -49,6 +49,7 @@ const COLUMNS = [
     title: "Trust",
     links: [
       { href: PRIVACY.path, label: PRIVACY.name },
+      { href: `mailto:${CONTACT_EMAIL}`, label: "Email us" },
       { href: REPOSITORY, label: "Code on GitHub" },
     ],
   },

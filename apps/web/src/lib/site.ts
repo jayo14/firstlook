@@ -86,6 +86,7 @@ export const PRIVACY: SitePage = {
 
 export const SITE_PAGES = [HOME, GUIDES, FIND_GUIDE, SCRIPT_GUIDE, LAGOS_GUIDE, ABOUT, PRIVACY];
 
+export const CONTACT_EMAIL = "contact@codegallantx.tech";
 export const REPOSITORY = "https://github.com/jayo14/firstlook";
 
 export function absoluteUrl(path: string): string {
