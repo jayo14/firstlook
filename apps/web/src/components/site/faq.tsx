@@ -9,12 +9,22 @@ const QUESTIONS = [
   {
     question: "Where do the businesses come from?",
     answer:
-      "From Overture Maps, an open dataset that companies like Meta and Microsoft contribute to. Listings can be out of date, so FirstLook asks you to check four facts before you write to anyone.",
+      "From Overture Maps, an open dataset that companies like Meta and Microsoft contribute to. Listings can be out of date, so FirstLook opens the websites they name and looks for ones they miss.",
+  },
+  {
+    question: "Could it still miss a website?",
+    answer:
+      "Yes, sometimes. Without a Serper key it cannot search Google, so it asks you to confirm before you write. With a key, it searches the name and the phone number. Serper gives new accounts some free searches.",
   },
   {
     question: "Do I have to pay for AI?",
     answer:
-      "Only if you want it to write a first draft. You add your own OpenAI, Gemini or OpenRouter key and pay them directly. The key stays in your browser and goes straight to the provider, never to our server.",
+      "No. AI is optional, and only helps with the words. You connect your own key from Groq, Gemini, OpenRouter, NVIDIA, Token Harbor or OpenAI. Some of them have free models. If one reaches its limit, the next one you connected takes over.",
+  },
+  {
+    question: "Where are my keys kept?",
+    answer:
+      "On our server, encrypted. After you save a key, the page shows only its last four characters, and you can remove it at any time.",
   },
   {
     question: "Will a preview show up on Google?",

@@ -4,8 +4,6 @@ import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { CHECKS } from "@/lib/labels";
-
 function Row({ name, area, note }: { name: string; area: string; note: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl bg-card p-4">
@@ -21,7 +19,7 @@ function Row({ name, area, note }: { name: string; area: string; note: string })
 const STEPS: { title: string; text: string; panel: ReactNode }[] = [
   {
     title: "Find the business",
-    text: "Pick a kind of business and an area. See who has no website or a broken one, and how to reach them. You can also add your own, or upload a CSV.",
+    text: "Pick an area, then one kind of business or all eight. See who has no website or a broken one, with the phone number, email or page to reach them. You can also add your own, or upload a CSV.",
     panel: (
       <div className="flex w-full flex-col gap-2.5">
         <Row name="Tola's Kitchen" area="Yaba" note="No website" />
@@ -31,24 +29,30 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
     ),
   },
   {
-    title: "Check the facts",
-    text: "Four checks for every lead. You will not pitch a website to someone who has one, or message a number that is not on WhatsApp.",
+    title: "Know they need it",
+    text: "Before you save a business you found here, FirstLook looks for a website the listing missed. It tries their email, likely addresses, and Google if you connect Serper. If one works, they are not a lead.",
     panel: (
-      <ul className="flex w-full flex-col gap-1 rounded-3xl bg-card p-3">
-        {CHECKS.map((check, index) => (
-          <li key={check.key} className="flex items-center gap-4 rounded-2xl p-3.5">
-            <span
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-[0.5rem]",
-                index < 3 ? "bg-primary text-primary-foreground" : "ring-1 ring-input ring-inset",
-              )}
-            >
-              {index < 3 && <CheckIcon className="size-4" />}
-            </span>
-            <span className="font-medium">{check.label}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="flex w-full flex-col gap-2.5">
+        <div className="rounded-3xl bg-card p-5">
+          <p className="font-medium">Adeola Hall</p>
+          <ul className="mt-3 flex flex-col">
+            {["Their email", "Likely addresses", "Google"].map((place) => (
+              <li key={place} className="flex items-center gap-3 border-t py-3">
+                <CheckIcon className="size-4 text-primary" />
+                {place}
+                <span className="ml-auto text-sm text-muted-foreground">No website</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl bg-card p-4">
+          <p>
+            <span className="block font-medium">Harbour Suites</span>
+            <span className="text-sm text-muted-foreground">Website works</span>
+          </p>
+          <p className="text-sm text-muted-foreground">Not a lead</p>
+        </div>
+      </div>
     ),
   },
   {
@@ -69,7 +73,7 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
   },
   {
     title: "Send it yourself",
-    text: "WhatsApp, Instagram or email opens with the message ready. You read it and press send. FirstLook tells you when they open the preview, and when to follow up.",
+    text: "WhatsApp, Instagram or email opens with the message ready. You read it and press send. There is no bulk sending.",
     panel: (
       <div className="flex w-full flex-col gap-3">
         <div className="rounded-3xl rounded-bl-md bg-card p-5 leading-relaxed">
@@ -79,6 +83,29 @@ const STEPS: { title: string; text: string; panel: ReactNode }[] = [
         <span className="self-start rounded-full bg-primary px-6 py-3 font-medium text-primary-foreground">
           Open WhatsApp
         </span>
+      </div>
+    ),
+  },
+  {
+    title: "Follow up and get paid",
+    text: "See when they open the preview. Reminders come after 3 and 7 days, and stop when they reply. When they say yes, send a payment request as a PDF. The money goes straight to you.",
+    panel: (
+      <div className="flex w-full flex-col gap-2.5">
+        <Row name="Tola's Kitchen" area="Opened the preview" note="Follow up today" />
+        <div className="rounded-3xl bg-card p-5">
+          <p className="font-medium">Payment request</p>
+          <dl className="mt-3 flex flex-col">
+            {[
+              ["One-page website", "₦150,000"],
+              ["Deposit to start", "₦75,000"],
+            ].map(([label, amount]) => (
+              <div key={label} className="flex justify-between gap-4 border-t py-3">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-medium tabular-nums">{amount}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     ),
   },

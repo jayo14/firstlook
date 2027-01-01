@@ -74,11 +74,11 @@ export default function LandingPage() {
               Pitch with the website already made
             </h1>
             <p className="max-w-[42ch] text-xl leading-relaxed text-pretty text-muted-foreground">
-              FirstLook turns a local business with no website into a live phone preview and a WhatsApp message you send
-              yourself.
+              FirstLook finds local businesses with no working website. You show each one a live preview on their phone,
+              then follow up until they pay.
             </p>
             <div>
-              <StartButton>Make a preview</StartButton>
+              <StartButton>Find your first lead</StartButton>
             </div>
           </div>
           <div className="relative">
@@ -128,6 +128,9 @@ export default function LandingPage() {
           <h2 className="max-w-[16ch] text-[clamp(2.75rem,5.6vw,5.25rem)] leading-[0.98] font-medium tracking-[-0.05em] text-balance">
             Templates made for a phone
           </h2>
+          <p className="max-w-[46ch] text-lg leading-relaxed text-pretty text-muted-foreground">
+            Three of the five are here. Clinics and spas have their own, and so do hotels and short-lets.
+          </p>
           <Templates />
         </section>
 
@@ -176,7 +179,7 @@ export default function LandingPage() {
                 Someone near you needs this
               </p>
               <div>
-                <StartButton light>Make a preview</StartButton>
+                <StartButton light>Find your first lead</StartButton>
               </div>
             </div>
             <div className="relative aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[36rem]">
