@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "FirstLook",
     short_name: "FirstLook",
-    description: "Find local businesses with no website, and pitch with the website already made.",
+    description: "Find local businesses with no website, and know what to say when you call.",
     start_url: "/app",
     display: "standalone",
     background_color: "#f4f2ef",

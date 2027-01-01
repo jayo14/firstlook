@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import stallPhoto from "@/assets/photos/market-stall.webp";
+import callPhoto from "@/assets/photos/smiling-call.webp";
 import { Logo } from "@/components/site/logo";
 
 export function AuthShell({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
@@ -22,13 +22,13 @@ export function AuthShell({ title, intro, children }: { title: string; intro: Re
       </main>
       <div className="relative hidden overflow-hidden rounded-[2rem] lg:block">
         <Image
-          src={stallPhoto}
+          src={callPhoto}
           alt=""
           fill
-          priority
+          preload
           placeholder="blur"
           sizes="50vw"
-          className="object-cover object-[60%_20%]"
+          className="object-cover object-[50%_30%]"
         />
       </div>
     </div>

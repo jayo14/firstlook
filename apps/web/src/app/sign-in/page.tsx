@@ -5,7 +5,11 @@ import { AuthShell } from "@/components/app/auth-shell";
 import { SignInForm } from "@/components/app/sign-in-form";
 import { getProfile } from "@/lib/server-api";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Enter your email and FirstLook sends you a sign-in link.",
+  robots: { index: false, follow: true },
+};
 
 export default async function SignInPage() {
   if (await getProfile()) redirect("/app");

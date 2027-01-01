@@ -5,7 +5,6 @@ FirstLook customers.
 
 | File                | Source                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `market-stall.webp` | https://www.pexels.com/photo/smiling-woman-at-local-market-stall-33489784/                                  |
 | `event-hall.webp`   | https://www.pexels.com/photo/elegant-wedding-banquet-hall-with-chandeliers-36028895/                        |
 | `jollof.webp`       | https://www.pexels.com/photo/fried-cubes-and-rice-on-white-plate-17952748/                                  |
 | `car.webp`          | https://www.pexels.com/photo/parked-silver-suv-4003121/                                                     |
@@ -15,3 +14,4 @@ FirstLook customers.
 | `lawyer.webp`       | https://www.pexels.com/photo/a-woman-reading-documents-while-sitting-at-the-desk-in-the-office-7875863/     |
 | `surveyor.webp`     | https://www.pexels.com/photo/a-civil-engineer-using-a-tape-measure-11174202/                                |
 | `laughing.webp`     | https://www.pexels.com/photo/woman-in-white-dress-shirt-having-a-phone-call-while-holding-a-laptop-7382466/ |
+| `smiling-call.webp` | https://www.pexels.com/photo/a-man-in-white-crew-neck-t-shirt-talking-on-the-phone-5319254/                 |
