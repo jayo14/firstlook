@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkIcon, BookmarkCheckIcon, XIcon } from "lucide-react";
+import { BookmarkIcon, BookmarkCheckIcon, StarIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -9,11 +9,11 @@ import { toast } from "sonner";
 import { AreaLoading } from "@/components/app/area-loading";
 import { EmptyState, LoadFailed, PageTitle } from "@/components/app/page-parts";
 import { PlaceRow } from "@/components/app/place-card";
+import { TradeMenu } from "@/components/app/trade-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BUCKET_LABELS, TRADE_CHOICE_LABELS, TRADE_LABELS } from "@/lib/labels";
@@ -23,11 +23,13 @@ import {
   useFindAreas,
   usePlaces,
   useProfile,
+  useReadRatings,
   useSavedSearches,
   useSavePlace,
+  useTools,
   type PlaceFilters,
 } from "@/lib/queries";
-import { BUCKETS, TRADES, type Area, type Bucket, type TradeChoice } from "@/lib/types";
+import { BUCKETS, TRADES, type Area, type Bucket, type FoundPlace, type TradeChoice } from "@/lib/types";
 
 const TRADE_CHOICES: TradeChoice[] = ["all", ...TRADES];
 const UUID = /^[0-9a-f-]{36}$/;
@@ -80,16 +82,10 @@ export default function FindPage() {
         className="flex flex-wrap items-end gap-3 rounded-3xl bg-card p-4 sm:p-5"
       >
         <div className="flex min-w-52 flex-1 flex-col gap-1.5">
-          <Label htmlFor="trade">Kind of business</Label>
-          <div className="[&_[data-slot=native-select-wrapper]]:w-full">
-            <NativeSelect id="trade" value={trade} onChange={(event) => open({ trade: event.target.value })}>
-              {TRADE_CHOICES.map((name) => (
-                <NativeSelectOption key={name} value={name}>
-                  {TRADE_CHOICE_LABELS[name]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
+          <Label id="trade-label" htmlFor="trade">
+            Kind of business
+          </Label>
+          <TradeMenu value={trade} labelId="trade-label" onChange={(next) => open({ trade: next })} />
         </div>
         <div className="flex min-w-52 flex-[1.4] flex-col gap-1.5">
           <Label htmlFor="area">Area</Label>
@@ -272,6 +268,7 @@ function Results({
           leave this list.
         </p>
       )}
+      {data.items.length > 0 && <Ratings areaId={area.id} places={data.items} />}
       {data.items.length === 0 ? (
         <EmptyState
           title={`No ${trade === "all" ? "businesses" : TRADE_LABELS[trade].toLowerCase()} here`}
@@ -322,5 +319,38 @@ function Results({
         </p>
       )}
     </section>
+  );
+}
+
+const CREDITS_EACH = 3;
+
+/** Reading ratings spends the person's Serper credits, so the price is on the button's line. */
+function Ratings({ areaId, places }: { areaId: string; places: FoundPlace[] }) {
+  const { data: tools } = useTools();
+  const ratings = useReadRatings();
+  const due = places.filter((place) => !place.rated_at);
+  const key = tools?.find((tool) => tool.id === "serper")?.key;
+  if (!tools || due.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl bg-card px-5 py-3">
+      <p className="min-w-60 flex-1 text-muted-foreground">
+        {key && !key.refused
+          ? `See who is busy and well rated, so you call them first. Uses up to ${due.length * CREDITS_EACH} Serper credits.`
+          : "Add a Serper key to see Google ratings here, so you can call the busy businesses first."}
+      </p>
+      {key && !key.refused ? (
+        <Button
+          variant="outline"
+          disabled={ratings.isPending}
+          onClick={() => ratings.mutate({ area_id: areaId, place_ids: due.map((place) => place.id) })}
+        >
+          <StarIcon /> {ratings.isPending ? "Reading Google" : "Check ratings"}
+        </Button>
+      ) : (
+        <Button asChild variant="outline">
+          <Link href="/app/settings?tab=ai">Add a key</Link>
+        </Button>
+      )}
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { AtSignIcon, ExternalLinkIcon, GlobeIcon, MailIcon, PhoneIcon, UsersIcon
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { RatingText, readRating } from "@/components/app/google-rating";
 import { Button } from "@/components/ui/button";
 import { formatPhone, TRADE_LABELS } from "@/lib/labels";
 import type { FoundPlace } from "@/lib/types";
@@ -41,6 +42,7 @@ export function PlaceRow({
   onSave: () => void;
 }) {
   const problem = place.site_state !== "working" && place.site_state !== "unchecked";
+  const rating = readRating(place);
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b py-4 last:border-0">
       <div className="min-w-0 flex-1 basis-72">
@@ -50,6 +52,16 @@ export function PlaceRow({
             className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${problem ? "bg-[#f3e1d7] text-[#74300f]" : "bg-secondary"}`}
           >
             {SITE_TEXT[place.site_state]}
+          </span>
+          {rating && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${rating.isStrong ? "bg-[#e6ece7] text-[#2c4a3b]" : "bg-secondary"}`}
+            >
+              {rating.label}
+            </span>
+          )}
+          <span className="text-sm">
+            <RatingText {...place} />
           </span>
         </div>
         <p className="truncate text-sm text-muted-foreground">

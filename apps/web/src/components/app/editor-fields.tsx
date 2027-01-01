@@ -159,6 +159,12 @@ const ITEM_TITLES: Record<Niche, { title: string; add: string; name: string }> =
   salon_food: { title: "Menu and services", add: "Add an item", name: "Jollof rice and chicken" },
   clinic_spa: { title: "Treatments", add: "Add a treatment", name: "Dental cleaning" },
   hotel_shortlet: { title: "Rooms", add: "Add a room", name: "One-bedroom flat" },
+  school: { title: "Classes and programmes", add: "Add a class", name: "Nursery" },
+  professional: { title: "What they do", add: "Add a service", name: "Company registration" },
+  contractor: { title: "Projects and services", add: "Add a project", name: "Four-bedroom duplex" },
+  furniture: { title: "Collection", add: "Add a piece", name: "Six-seat dining set" },
+  logistics: { title: "Services", add: "Add a service", name: "Door-to-door delivery" },
+  travel: { title: "Trips and services", add: "Add a trip", name: "Weekend in Accra" },
 };
 const MAX_ITEMS = 12;
 
@@ -308,7 +314,7 @@ function today(): string {
   return new Date().toLocaleDateString("en-CA");
 }
 
-/** The user reads these numbers on Google and types them in, so they are always theirs to stand behind. */
+/** Starts with the numbers FirstLook read on Google Maps, if it did. The user can correct them, and stands behind them. */
 export function AuditFields({ lead, content, errors, edit }: EditorProps & { lead: Lead }) {
   const { audit } = content;
   const search = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lead.business_name} ${lead.area}`)}`;
@@ -336,7 +342,7 @@ export function AuditFields({ lead, content, errors, edit }: EditorProps & { lea
             <a href={search} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">
               Open Google Maps
             </a>{" "}
-            and type what you see.
+            and check these numbers.
           </p>
           <ReviewInputs
             label={lead.business_name}
@@ -405,9 +411,11 @@ export function AuditFields({ lead, content, errors, edit }: EditorProps & { lea
           onClick={() =>
             edit({
               audit: {
-                own: { rating: 0, reviews: 0 },
-                nearby: [{ rating: 0, reviews: 0 }],
-                checked_on: today(),
+                own: { rating: lead.rating ?? 0, reviews: lead.reviews ?? 0 },
+                nearby: lead.nearby.length
+                  ? lead.nearby.map(({ rating, reviews }) => ({ rating, reviews }))
+                  : [{ rating: 0, reviews: 0 }],
+                checked_on: lead.rated_at ? new Date(lead.rated_at).toLocaleDateString("en-CA") : today(),
                 tips: STARTER_TIPS,
               },
             })

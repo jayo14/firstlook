@@ -72,6 +72,48 @@ const TEMPLATES: Record<Niche, { action: string; features: string; items: string
     about: "About the place",
     heading: "font-serif font-normal tracking-[-0.02em]",
   },
+  school: {
+    action: "Ask about admission",
+    features: "What we offer",
+    items: "Classes and programmes",
+    about: "About the school",
+    heading: "font-round font-bold tracking-[-0.03em]",
+  },
+  professional: {
+    action: "Book a meeting",
+    features: "How we work",
+    items: "What we do",
+    about: "About the firm",
+    heading: "font-serif font-normal tracking-[-0.02em]",
+  },
+  contractor: {
+    action: "Ask for a quote",
+    features: "How we work",
+    items: "Projects and services",
+    about: "About the company",
+    heading: "font-sans font-semibold tracking-[-0.035em]",
+  },
+  furniture: {
+    action: "Ask about a piece",
+    features: "Good to know",
+    items: "Collection",
+    about: "About us",
+    heading: "font-serif font-normal tracking-[-0.02em]",
+  },
+  logistics: {
+    action: "Ask for a quote",
+    features: "Good to know",
+    items: "Services",
+    about: "About the company",
+    heading: "font-sans font-semibold tracking-[-0.035em]",
+  },
+  travel: {
+    action: "Plan a trip",
+    features: "Good to know",
+    items: "Trips and services",
+    about: "About us",
+    heading: "font-sans font-medium tracking-[-0.035em]",
+  },
 };
 
 type Contact = { href: string; label: string; short: string };

@@ -480,6 +480,22 @@ export function useCheckSites() {
   });
 }
 
+/** Reads Google ratings with the person's own Serper key, so it only runs when they ask. */
+export function useReadRatings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (page: { area_id: string; place_ids: string[] }) =>
+      api<{ found: number; total: number }>("/finder/ratings", { method: "POST", json: page }),
+    onSuccess: ({ found, total }) => toast.success(`Google lists ${found} of these ${total}`),
+    onError: showError,
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.places }),
+        client.invalidateQueries({ queryKey: keys.tools }),
+      ]),
+  });
+}
+
 export function useSavePlace() {
   const client = useQueryClient();
   const refresh = useRefreshLists();

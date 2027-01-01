@@ -32,17 +32,29 @@ export const NICHE_LABELS: Record<Niche, string> = {
   salon_food: "Salon and food",
   clinic_spa: "Clinic and spa",
   hotel_shortlet: "Hotel and short-let",
+  school: "School and training",
+  professional: "Law and consulting",
+  contractor: "Building and solar",
+  furniture: "Furniture and interiors",
+  logistics: "Logistics and cargo",
+  travel: "Travel and car hire",
 };
 
 export const TRADE_LABELS: Record<Trade, string> = {
-  event_centres: "Event centres",
+  clinics: "Hospitals and clinics",
+  schools: "Private schools",
+  training: "Training institutes",
   hotels: "Hotels and short-lets",
-  restaurants: "Restaurants and caterers",
-  salons: "Salons and barbers",
+  event_centres: "Event centres",
   real_estate: "Real estate",
+  construction: "Builders and architects",
+  solar: "Solar, security and cooling",
+  furniture: "Furniture and interiors",
+  law_firms: "Law firms",
+  consultants: "Accountants and consultants",
   car_dealers: "Car dealers",
-  clinics: "Clinics and dentists",
-  spas: "Spas",
+  logistics: "Logistics and cargo",
+  travel: "Travel and car hire",
 };
 
 export const TRADE_CHOICE_LABELS: Record<TradeChoice, string> = { all: "All kinds", ...TRADE_LABELS };

@@ -14,7 +14,19 @@ export const LEAD_STATUSES = [
 ] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
-export const NICHES = ["event_centre", "car_property", "salon_food", "clinic_spa", "hotel_shortlet"] as const;
+export const NICHES = [
+  "clinic_spa",
+  "school",
+  "hotel_shortlet",
+  "event_centre",
+  "car_property",
+  "contractor",
+  "furniture",
+  "professional",
+  "logistics",
+  "travel",
+  "salon_food",
+] as const;
 export type Niche = (typeof NICHES)[number];
 
 export const OPPORTUNITIES = ["no_website", "broken_website", "few_reviews"] as const;
@@ -30,14 +42,20 @@ export const PROFILE_KINDS = ["solo", "agency", "side"] as const;
 export type ProfileKind = (typeof PROFILE_KINDS)[number];
 
 export const TRADES = [
-  "event_centres",
-  "hotels",
-  "restaurants",
-  "salons",
-  "real_estate",
-  "car_dealers",
   "clinics",
-  "spas",
+  "schools",
+  "training",
+  "hotels",
+  "event_centres",
+  "real_estate",
+  "construction",
+  "solar",
+  "furniture",
+  "law_firms",
+  "consultants",
+  "car_dealers",
+  "logistics",
+  "travel",
 ] as const;
 export type Trade = (typeof TRADES)[number];
 /** What a search can look for: one kind of business, or every kind. */
@@ -94,6 +112,11 @@ export type Lead = {
   existing_url: string | null;
   found_website: string | null;
   site_checked_at: string | null;
+  /** What Google Maps showed on `rated_at`. Without a listing both are null. */
+  rating: number | null;
+  reviews: number | null;
+  rated_at: string | null;
+  nearby: { name: string; rating: number; reviews: number }[];
   status: LeadStatus;
   opportunity: Opportunity;
   source: "manual" | "csv" | "finder";
@@ -289,6 +312,9 @@ export type FoundPlace = {
   facebook_url: string | null;
   instagram_handle: string | null;
   site_state: "none" | "social" | "unchecked" | "broken" | "insecure" | "working";
+  rating: number | null;
+  reviews: number | null;
+  rated_at: string | null;
   lead_id: string | null;
 };
 

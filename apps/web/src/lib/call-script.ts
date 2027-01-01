@@ -1,3 +1,4 @@
+import { WORK } from "@/lib/kinds";
 import { formatMoney } from "@/lib/labels";
 import type { Lead, Opportunity, Profile } from "@/lib/types";
 
@@ -24,6 +25,11 @@ const PROBLEMS: Record<Opportunity, { problem: string; question: string; cost: s
 /** What to say on a first call. It starts with their problem, and the offer comes only after they have talked. */
 export function callScript(lead: Lead, profile: Profile, hasPreview: boolean): CallPart[] {
   const { problem, question, cost } = PROBLEMS[lead.opportunity];
+  const work = WORK[lead.niche];
+  const isPraised = lead.opportunity !== "few_reviews" && (lead.rating ?? 0) >= 4 && (lead.reviews ?? 0) >= 20;
+  const found = isPraised
+    ? `I saw ${lead.business_name} on Google. ${lead.reviews?.toLocaleString("en-GB")} people have reviewed it, and the rating is ${lead.rating}, but ${problem}.`
+    : `I came across ${lead.business_name} while looking at businesses in ${lead.area}, and ${problem}.`;
   const brand = profile.profile_kind === "agency" && profile.brand_name ? ` from ${profile.brand_name}` : "";
   const price = lead.deal_value
     ? `It is ${formatMoney(lead.deal_value, lead.currency)} for the full setup. You pay a part to start, and the rest when it is live.`
@@ -33,13 +39,14 @@ export function callScript(lead: Lead, profile: Profile, hasPreview: boolean): C
       title: "Open",
       say: [
         `Good day, my name is ${profile.display_name}${brand}. Is this ${lead.business_name}? Am I speaking with the owner?`,
-        `I came across ${lead.business_name} while looking at businesses in ${lead.area}, and ${problem}. ${question}`,
+        `${found} ${question}`,
       ],
       note: "Then stop talking. Let them answer, even if it is quiet for a moment.",
     },
     {
       title: "Find out if it fits",
       say: [
+        work.question,
         "How do new customers find you now?",
         "Have you tried to fix this before? What stopped you?",
         "If it was done well, when would you want it ready?",
@@ -61,6 +68,11 @@ export function callScript(lead: Lead, profile: Profile, hasPreview: boolean): C
         "When can I call you again to hear what you think?",
       ],
       note: "Agree on a day before you hang up.",
+    },
+    {
+      title: "If they want more than a page",
+      say: [`We can start with the website. Once it is working for you, I can add ${work.later}.`],
+      note: "Say this only if they talked about that work. Price it as a second job, after the website is paid for.",
     },
     {
       title: "If they ask the price",

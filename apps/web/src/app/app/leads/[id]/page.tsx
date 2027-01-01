@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 
+import { GoogleRating } from "@/components/app/google-rating";
 import { LeadSide } from "@/components/app/lead-side";
 import { PhotoGrid } from "@/components/app/photo-grid";
 import { WebsiteCheck } from "@/components/app/website-check";
@@ -45,6 +46,7 @@ export default function CheckPage() {
     <div className="grid items-start gap-10 xl:grid-cols-[1.8fr_1fr] xl:gap-14">
       <div className="flex flex-col gap-10">
         <WebsiteCheck lead={lead} />
+        <GoogleRating lead={lead} />
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-medium tracking-[-0.02em]">Confirm these before you write</h2>
           <ul>
