@@ -1,0 +1,120 @@
+"""The last check before a business becomes a lead: does it really have no working website?"""
+
+import logging
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Place, ServiceKey, SiteState
+from app.services.finder.overture import is_own_website
+from app.services.finder.search import (
+    Business,
+    SearchUnavailableError,
+    examine,
+    first_of_theirs,
+    new_client,
+    own_words,
+    rare_words,
+    same_name,
+)
+from app.services.finder.sites import check_site
+from app.services.research.tools import TOOLS, ToolFailure, open_tool_key, search_google
+
+logger = logging.getLogger(__name__)
+
+_SEARCH_AGAIN_AFTER = timedelta(days=30)
+_MAX_PAGES = 4
+
+
+def _examine(place: Place) -> tuple[SiteState, str | None]:
+    with new_client() as client:
+        return examine(client, place)
+
+
+def _pick(business: Business, results: list[dict[str, Any]]) -> tuple[SiteState, str] | None:
+    """Open the results that could be theirs, and keep the first that is."""
+    hosts: dict[str, None] = {}
+    for body in results:
+        # Google's own box about the business names its website.
+        box = body.get("knowledgeGraph") or {}
+        url = str(box.get("website") or "")
+        if is_own_website(url) and same_name(business.name, str(box.get("title"))):
+            state = check_site(url)
+            if state in {SiteState.WORKING, SiteState.INSECURE}:
+                return state, url[:500]
+        for item in body.get("organic") or []:
+            link, title = str(item.get("link") or ""), str(item.get("title") or "")
+            host = urlsplit(link).hostname
+            if not host or not is_own_website(link):
+                continue
+            # Directories show the same phone number, so the address has to look like the name,
+            # or the result has to be the front page of a site with that name.
+            is_front = urlsplit(link).path in {"", "/"}
+            if _looks_like(business.name, host) or (is_front and same_name(business.name, title)):
+                hosts.setdefault(host)
+    found = first_of_theirs(business, list(hosts)[:_MAX_PAGES])
+    return (check_site(found), found) if found else None
+
+
+def _looks_like(name: str, host: str) -> bool:
+    """Whether an address could belong to this name. The page itself still has to prove it."""
+    plain, whole = host.replace("-", ""), "".join(own_words(name))
+    return (len(whole) >= 6 and whole in plain) or any(len(word) >= 5 and word in plain for word in rare_words(name))
+
+
+async def _google(db: AsyncSession, user_id: uuid.UUID, country: str, place: Place, area: str) -> bool:
+    """Search Google with the person's own Serper key. Returns whether the search finished."""
+    if place.searched_at and place.searched_at > datetime.now(UTC) - _SEARCH_AGAIN_AFTER:
+        return True
+    row = await db.scalar(
+        select(ServiceKey).where(
+            ServiceKey.user_id == user_id, ServiceKey.tool == "serper", ServiceKey.refused.is_(False)
+        )
+    )
+    if row is None:
+        return False
+    key = open_tool_key(row)
+    await db.commit()
+    queries = [f"{place.name} {area}"]
+    if place.phone:
+        local = f'"0{place.phone[3:]}" OR ' if place.phone.startswith("234") else ""
+        queries.append(f'{local}"+{place.phone}"')
+    try:
+        results = [await search_google(TOOLS["serper"], key, query, country) for query in queries]
+        found = await run_in_threadpool(_pick, Business.of(place), results)
+    except ToolFailure as failure:
+        row.refused = failure.refused
+        await db.commit()
+        return False
+    except httpx.HTTPError:
+        return False
+    if row.credits_left is not None:
+        row.credits_left = max(row.credits_left - len(queries), 0)
+    place.searched_at = datetime.now(UTC)
+    if found:
+        place.site_state, place.website = found[0].value, found[1]
+        place.site_checked_at = place.searched_at
+    await db.commit()
+    return True
+
+
+async def verify_place(db: AsyncSession, user_id: uuid.UUID, country: str, place: Place, area: str) -> bool:
+    """Update what is known about this business. Returns True when Google was searched too."""
+    if place.site_state == SiteState.UNCHECKED or place.site_checked_at is None:
+        await db.commit()  # Do not hold a database connection while waiting for websites.
+        try:
+            state, website = await run_in_threadpool(_examine, place)
+            place.site_state, place.website = state.value, website
+            place.site_checked_at = datetime.now(UTC)
+            await db.commit()
+        except SearchUnavailableError:
+            logger.warning("Could not finish the website search for place %s", place.id)
+    if place.site_state == SiteState.WORKING:
+        return False
+    return await _google(db, user_id, country, place, area)

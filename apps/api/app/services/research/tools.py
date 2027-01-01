@@ -88,6 +88,23 @@ async def check_key(tool: Tool, key: SecretStr) -> int | None:
     return max(int(left), 0) if isinstance(left, int | float) and abs(left) < 2**31 else None
 
 
+async def search_google(tool: Tool, key: SecretStr, query: str, country: str) -> dict[str, Any]:
+    """One Google search through Serper. Raises ToolFailure when there is no proper answer."""
+    try:
+        async with asyncio.timeout(_TEST_SECONDS), new_client() as client:
+            response = await client.post(
+                f"{tool.address}/search",
+                headers=tool.header(key.get_secret_value()),
+                json={"q": query, "gl": country.lower(), "num": 10},
+            )
+        body = response.json() if response.status_code == 200 else None
+    except (httpx.HTTPError, TimeoutError, ValueError):
+        raise ToolFailure(refused=False) from None
+    if not isinstance(body, dict):
+        raise ToolFailure(refused=response.status_code in tool.refusals)
+    return body
+
+
 def _owner(user_id: uuid.UUID, tool: str) -> str:
     return f"{user_id}:tool:{tool}"
 

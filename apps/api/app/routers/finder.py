@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Query
 from sqlalchemy import ColumnElement, func, select
@@ -23,6 +24,7 @@ from app.schemas import (
 )
 from app.services.finder.areas import find_areas
 from app.services.finder.trades import ALL_TRADES, TRADES
+from app.services.finder.verify import verify_place
 from app.services.jobs import enqueue
 from app.services.leads import add_lead
 from app.worker.tasks import check_sites, load_area
@@ -113,9 +115,7 @@ async def search_places(
         name: await db.scalar(select(func.count()).select_from(Place).where(*scope, rule)) or 0
         for name, rule in _BUCKETS.items()
     }
-    checking = await db.scalar(
-        select(func.count()).select_from(Place).where(*scope, Place.site_state == SiteState.UNCHECKED)
-    )
+    checking = await db.scalar(select(func.count()).select_from(Place).where(*scope, Place.site_checked_at.is_(None)))
     # A business counts as saved when its record or its phone number is already in the pipeline.
     lead_id = (
         select(Lead.id)
@@ -162,10 +162,13 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         raise not_found("This business")
     trade = place.trades[0] if data.trade == ALL_TRADES else data.trade
     # Leads are businesses that need a website. The first message says they have none, so it has to be true.
-    if place.site_state == SiteState.UNCHECKED:
-        raise AppError(409, "conflict", "The website is still being checked. Try again in a minute.")
+    await enforce_limit("finder-save", str(user.id), limit=120, window_seconds=3600)
+    searched = await verify_place(db, user.id, user.country, place, area.name)
     if place.site_state == SiteState.WORKING:
-        raise AppError(409, "conflict", "This business has a working website, so it is not a lead.")
+        host = (urlsplit(place.website or "").hostname or "").removeprefix("www.")
+        raise AppError(409, "has_website", f"{place.name} has a working website, {host}, so it is not a lead.")
+    if place.site_state == SiteState.UNCHECKED:
+        raise AppError(503, "unavailable", "Could not check for a website. Try again in a minute.")
     broken = place.site_state in {SiteState.BROKEN, SiteState.INSECURE}
     lead = Lead(
         user_id=user.id,
@@ -182,6 +185,8 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         existing_url=place.website if broken else None,
         opportunity=(Opportunity.BROKEN_WEBSITE if broken else Opportunity.NO_WEBSITE).value,
         currency=user.currency,
+        # Google was searched and showed no working website, so the person does not have to look again.
+        verification_checks={"no_site": True} if searched else {},
         notes="\n".join(
             line
             for line in (

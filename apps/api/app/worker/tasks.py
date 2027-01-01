@@ -27,8 +27,9 @@ from app.services.ai.providers import STALE_AFTER, open_key
 from app.services.ai.registry import PROVIDERS
 from app.services.auth import issue_login_token
 from app.services.email import send_email
-from app.services.finder.overture import FoundPlace, read_places, site_from_email
-from app.services.finder.sites import check_site, network_works
+from app.services.finder.overture import FoundPlace, read_places
+from app.services.finder.search import SearchUnavailableError, examine, new_client
+from app.services.finder.sites import network_works
 from app.services.finder.trades import ALL_TRADES
 from app.services.images import BadImageError, all_keys, original_key, render_variants, variant_key
 from app.services.storage import get_storage
@@ -163,50 +164,51 @@ def _save_places(db: Session, places: list[FoundPlace]) -> None:
         same_site = Place.website.is_not_distinct_from(query.excluded.website) & Place.site_checked_at.is_not(None)
         new["site_state"] = case((same_site, Place.site_state), else_=query.excluded.site_state)
         new["site_checked_at"] = case((same_site, Place.site_checked_at), else_=None)
+        new["searched_at"] = case((same_site, Place.searched_at), else_=None)
         db.execute(query.on_conflict_do_update(index_elements=[Place.id], set_=new))
     db.commit()
 
 
 @celery_app.task(name="firstlook.check_sites", soft_time_limit=280, time_limit=300)
 def check_sites(area_id: str, trade: str) -> None:
-    """Visit the unchecked websites of one or every kind of business in an area."""
+    """Find out which businesses of one or every kind in an area have a working website."""
     old = datetime.now(UTC) - _RECHECK_AFTER
     with worker_session() as db:
         area = db.get(Area, uuid.UUID(area_id))
         if area is None:
             return
-        rows = db.execute(
-            select(Place.id, Place.website, Place.email, Place.facebook_url, Place.instagram_handle)
+        places = db.scalars(
+            select(Place)
             .where(
                 Place.lon.between(area.west, area.east),
                 Place.lat.between(area.south, area.north),
                 *([] if trade == ALL_TRADES else [Place.trades.contains([trade])]),
-                (Place.site_state == SiteState.UNCHECKED) | (Place.site_checked_at < old),
+                # A place without a check date has not been searched for, even if its listing shows no website.
+                Place.site_checked_at.is_(None) | (Place.site_checked_at < old),
             )
-            .order_by(Place.confidence.desc())
+            .order_by((Place.site_state == SiteState.UNCHECKED).desc(), Place.is_mobile.desc(), Place.confidence.desc())
             .limit(_MAX_SITES)
         ).all()
-    if not rows or not network_works():
+        db.expunge_all()
+    if not places or not network_works():
         return
-    with ThreadPoolExecutor(max_workers=12) as pool, worker_session() as db:
-        checks = {pool.submit(check_site, row.website or site_from_email(row.email) or ""): row for row in rows}
+    finished = 0
+    with new_client() as client, ThreadPoolExecutor(max_workers=16) as pool, worker_session() as db:
+        checks = {pool.submit(examine, client, place): place.id for place in places}
         try:
             for done in as_completed(checks):
-                row, state = checks[done], done.result()
-                values: dict[str, Any] = {"site_checked_at": datetime.now(UTC)}
-                if row.website is None:
-                    # The address was only a guess from the email, so a dead one means there is no website.
-                    if state in {SiteState.WORKING, SiteState.INSECURE}:
-                        values["website"] = site_from_email(row.email)
-                    else:
-                        state = SiteState.SOCIAL if row.facebook_url or row.instagram_handle else SiteState.NONE
-                db.execute(update(Place).where(Place.id == row.id).values(**values, site_state=state.value))
+                try:
+                    state, website = done.result()
+                except SearchUnavailableError:
+                    continue
+                values = {"site_state": state.value, "website": website, "site_checked_at": datetime.now(UTC)}
+                db.execute(update(Place).where(Place.id == checks[done]).values(**values))
                 # Saved one by one, so people watching the search see results arrive.
                 db.commit()
+                finished += 1
         except SoftTimeLimitExceeded:
             pool.shutdown(wait=False, cancel_futures=True)
-            return
-    if len(rows) == _MAX_SITES:
+    if finished and (len(places) == _MAX_SITES or finished < len(places)):
         check_sites.delay(area_id, trade)
 
 

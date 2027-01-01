@@ -8,8 +8,9 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.db import worker_session
-from app.models import Area, Place, SiteState
-from app.services.finder import areas, overture, sites
+from app.models import Area, Place, ServiceKey, SiteState
+from app.services.finder import areas, overture, search, sites, verify
+from app.services.research.tools import ToolFailure
 from app.worker import tasks
 
 
@@ -152,6 +153,12 @@ def test_site_states(monkeypatch: pytest.MonkeyPatch, pages: dict[str, Any], sta
     assert not any("internal" in url for url in seen)
 
 
+@pytest.fixture(autouse=True)
+def _no_guesses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Names are not tried as addresses, except in the tests about that."""
+    monkeypatch.setattr(search, "guess_website", lambda *_: None)
+
+
 @pytest.fixture
 def ikorodu(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
     """An area that loads three businesses: one without a website, one broken, one working."""
@@ -164,7 +171,7 @@ def ikorodu(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
     monkeypatch.setattr(tasks, "read_places", lambda _: [row for row in rows if row])
     monkeypatch.setattr(tasks, "network_works", lambda: True)
     states = {"https://broken.example": SiteState.BROKEN, "https://working.example": SiteState.WORKING}
-    monkeypatch.setattr(tasks, "check_site", lambda url: states[url])
+    monkeypatch.setattr(search, "check_site", lambda url: states.get(url, SiteState.BROKEN))
     with worker_session() as db:
         area = Area(osm_key="relation/1", name="Ikorodu", label="Ikorodu, Lagos", country="NG",
                     west=3.4, south=6.5, east=3.6, north=6.7)  # fmt: skip
@@ -180,7 +187,7 @@ async def test_search_save_and_dedupe(ada: AsyncClient, ben: AsyncClient, ikorod
 
     found = (await ada.get("/finder/places", params=params)).json()
     assert [item["name"] for item in found["items"]] == ["Royal Hall"]
-    assert found["counts"] == {"no_website": 1, "broken_website": 0, "has_website": 2} and found["checking"] == 2
+    assert found["counts"] == {"no_website": 1, "broken_website": 0, "has_website": 2} and found["checking"] == 3
     assert (await ada.post("/finder/sites/check", params=params)).status_code == 202
     found = (await ada.get("/finder/places", params={**params, "bucket": "broken_website"})).json()
     assert found["counts"] == {"no_website": 1, "broken_website": 1, "has_website": 1} and found["checking"] == 0
@@ -211,11 +218,136 @@ async def test_search_save_and_dedupe(ada: AsyncClient, ben: AsyncClient, ikorod
 async def test_a_business_with_a_website_cannot_be_saved(ada: AsyncClient, ikorodu: uuid.UUID) -> None:
     await ada.post(f"/finder/areas/{ikorodu}/load")
     body = {"place_id": "p3", "trade": "event_centres", "area_id": str(ikorodu)}
-    early = await ada.post("/finder/leads", json=body)
-    assert early.status_code == 409 and "still being checked" in early.text
-    await ada.post("/finder/sites/check", params={"area_id": str(ikorodu), "trade": "event_centres"})
-    late = await ada.post("/finder/leads", json=body)
-    assert late.status_code == 409 and "has a working website" in late.text
+    answer = await ada.post("/finder/leads", json=body)
+    assert answer.status_code == 409 and "has a working website, working.example" in answer.text
+    with worker_session() as db:
+        assert db.get_one(Place, "p3").site_state == "working"
+
+
+PAGE = "<title>Domino's Pizza | Order online</title> <p>Find us in Lagos</p>"
+DOMINOS = search.Business(
+    "Domino's Pizza Ikorodu", "2349088889999", "hi@dominos.example", "78 Oba Sekumade Rd, Ikorodu"
+)
+
+
+@pytest.mark.parametrize(
+    ("url", "page", "theirs"),
+    [
+        ("https://a.example/", "<p>Call 0908 888 9999</p>", True),
+        ("https://a.example/", "<p>HI@Dominos.example</p>", True),
+        ("https://dominos.ng/", PAGE, True),
+        ("https://dominos.com/", PAGE, False),
+        ("https://dominos.com/", PAGE.replace("Lagos", "Ikorodu"), True),
+        ("https://pizza.ng/", "<title>Best Pizza Ikorodu</title>", False),
+        ("https://dominos.ng/", "<p>Domino's Pizza</p>", False),
+    ],
+)
+def test_what_counts_as_their_page(url: str, page: str, theirs: bool) -> None:
+    assert search.is_theirs(DOMINOS, url, page) is theirs
+
+
+def test_names_become_likely_addresses() -> None:
+    assert "dominos.ng" in search.likely_hosts("Domino's Pizza Ikorodu")
+    assert "wesmonthotel.com" in search.likely_hosts("Wesmont Hotels and Suites")
+    assert not search.same_name("Property Centre Nigeria", "Nigeria Property Centre")
+
+
+@pytest.mark.parametrize("answer", [{"Status": 2}, {"Status": 0, "Answer": [{"type": 5}]}, {"Status": 3}])
+def test_missing_names(answer: dict[str, Any]) -> None:
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=answer))) as client:
+        assert search._exists(client, "a.example") is False
+
+
+def test_a_failed_lookup_is_not_an_answer() -> None:
+    with (
+        httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503))) as client,
+        pytest.raises(search.SearchUnavailableError),
+    ):
+        search._exists(client, "a.example")
+
+
+async def test_a_search_that_fails_leaves_the_business_unchecked(
+    ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: Any) -> None:
+        raise search.SearchUnavailableError
+
+    monkeypatch.setattr(search, "guess_website", fail)
+    params = {"area_id": str(ikorodu), "trade": "event_centres"}
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    await ada.post("/finder/sites/check", params=params)
+    # The listed site that works needs no search. The other two are not settled.
+    assert (await ada.get("/finder/places", params=params)).json()["checking"] == 2
+
+
+class Google:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.answer: dict[str, Any] | Exception = {}
+        self.queries: list[str] = []
+        self.pages = {"royalhall.example": ("https://royalhall.example/", "Call 0803 000 0014")}
+        monkeypatch.setattr(verify, "search_google", self.search)
+        monkeypatch.setattr(verify, "open_tool_key", lambda _: None)
+        monkeypatch.setattr(verify, "check_site", lambda _: SiteState.WORKING)
+        monkeypatch.setattr(search, "read_site", self.pages.get)
+
+    async def search(self, _tool: Any, _key: Any, query: str, _country: str) -> dict[str, Any]:
+        self.queries.append(query)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+async def add_serper_key(client: AsyncClient) -> None:
+    user_id = uuid.UUID((await client.get("/me")).json()["id"])
+    with worker_session(user_id) as db:
+        db.add(ServiceKey(user_id=user_id, tool="serper", key_data=b"", key_nonce=b"", key_version=1, key_hint="1234",
+                          credits_left=100))  # fmt: skip
+        db.commit()
+
+
+@pytest.mark.parametrize(
+    ("answer", "status", "ticked"),
+    [
+        ({"organic": [{"link": "https://royalhall.example/about", "title": "Royal"}]}, 409, None),
+        ({"knowledgeGraph": {"title": "Royal Hall Ikorodu", "website": "https://new.example/"}}, 201, True),
+        ({"organic": [{"link": "https://directory.example/royal-hall", "title": "Royal Hall"}]}, 201, True),
+        ({"organic": [{"link": "https://facebook.com/royalhall", "title": "Royal Hall"}]}, 201, True),
+        ({}, 201, True),
+        (ToolFailure(refused=False), 201, False),
+        (ToolFailure(refused=True), 201, False),
+    ],
+)
+async def test_google_has_the_last_word(
+    ada: AsyncClient, ikorodu: uuid.UUID, monkeypatch: pytest.MonkeyPatch, answer: Any, status: int, ticked: bool | None
+) -> None:
+    google = Google(monkeypatch)
+    google.answer = answer
+    await add_serper_key(ada)
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    body = {"place_id": "p1", "trade": "event_centres", "area_id": str(ikorodu)}
+    saved = await ada.post("/finder/leads", json=body)
+    assert saved.status_code == status
+    assert google.queries[0] == "Royal Hall Ikorodu"
+    if ticked is not None:
+        assert saved.json()["verification_checks"]["no_site"] is ticked
+    if ticked:
+        # The answer is remembered, so a second save costs no credits.
+        before = len(google.queries)
+        await ada.post("/finder/leads", json=body)
+        assert before == 2 and len(google.queries) == before
+
+
+def test_googles_box_about_the_business_is_trusted(monkeypatch: pytest.MonkeyPatch) -> None:
+    Google(monkeypatch)
+    box = {"title": "Domino's Pizza", "website": "https://dominos.example/ng"}
+    assert verify._pick(DOMINOS, [{"knowledgeGraph": box}]) == (SiteState.WORKING, "https://dominos.example/ng")
+    assert verify._pick(DOMINOS, [{"knowledgeGraph": {**box, "title": "Pizza Hut"}}]) is None
+
+
+async def test_without_a_key_the_person_still_confirms(ada: AsyncClient, ikorodu: uuid.UUID) -> None:
+    await ada.post(f"/finder/areas/{ikorodu}/load")
+    body = {"place_id": "p1", "trade": "event_centres", "area_id": str(ikorodu)}
+    assert (await ada.post("/finder/leads", json=body)).json()["verification_checks"]["no_site"] is False
 
 
 async def test_websites_behind_emails_are_found(
@@ -228,7 +360,7 @@ async def test_websites_behind_emails_are_found(
     ]
     monkeypatch.setattr(tasks, "read_places", lambda _: [row for row in rows if row])
     monkeypatch.setattr(
-        tasks, "check_site", lambda url: SiteState.WORKING if url == "http://hidden.example/" else SiteState.BROKEN
+        search, "check_site", lambda url: SiteState.WORKING if url == "http://hidden.example/" else SiteState.BROKEN
     )
     # A record loaded before emails were looked at is checked after the next load.
     with worker_session() as db:
@@ -256,7 +388,7 @@ async def test_all_kinds_are_searched_checked_and_saved_together(
         for n, (key, (basic, primary)) in enumerate(kinds.items())
     ]  # fmt: skip
     monkeypatch.setattr(tasks, "read_places", lambda _: [row for row in rows if row])
-    monkeypatch.setattr(tasks, "check_site", lambda _: SiteState.BROKEN)
+    monkeypatch.setattr(search, "check_site", lambda _: SiteState.BROKEN)
     # More websites than one job takes are finished by the jobs after it.
     monkeypatch.setattr(tasks, "_MAX_SITES", 1)
     await ada.post(f"/finder/areas/{ikorodu}/load")

@@ -454,7 +454,10 @@ class Place(Base):
     instagram_handle: Mapped[str | None]
     confidence: Mapped[float]
     site_state: Mapped[str]
+    # None until FirstLook has looked for a website itself.
     site_checked_at: Mapped[datetime | None]
+    # When Google was last searched for it.
+    searched_at: Mapped[datetime | None]
     loaded_at: Mapped[datetime] = _created_at()
 
 
