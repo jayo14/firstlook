@@ -23,7 +23,14 @@ const PROBLEMS: Record<Opportunity, { problem: string; question: string; cost: s
 };
 
 /** What to say on a first call. It starts with their problem, and the offer comes only after they have talked. */
-export function callScript(lead: Lead, profile: Profile, hasPreview: boolean): CallPart[] {
+export function callScript(
+  lead: Pick<
+    Lead,
+    "business_name" | "area" | "niche" | "opportunity" | "rating" | "reviews" | "deal_value" | "currency"
+  >,
+  profile: Pick<Profile, "display_name" | "brand_name" | "profile_kind">,
+  hasPreview: boolean,
+): CallPart[] {
   const { problem, question, cost } = PROBLEMS[lead.opportunity];
   const work = WORK[lead.niche];
   const isPraised = lead.opportunity !== "few_reviews" && (lead.rating ?? 0) >= 4 && (lead.reviews ?? 0) >= 20;
