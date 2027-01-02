@@ -31,11 +31,12 @@ export function AiRewrite({
       </Button>
     );
   }
-  const { features, capacity, hours, address } = content;
+  const { features, capacity, hours, address, coverage } = content;
   // Samples are not facts, so AI must not write about them.
   const items = content.items
     .filter((item) => !item.is_sample)
     .map(({ name, detail, price }) => ({ name, detail, price }));
+  const services = content.services.filter((service) => !service.is_sample).map(({ name }) => name);
   return (
     <div className="flex flex-col items-end gap-1">
       <Button
@@ -43,7 +44,7 @@ export function AiRewrite({
         disabled={!ai || write.isPending}
         onClick={() =>
           write.mutate(
-            { features, items, capacity, hours, address },
+            { services, coverage, features, items, capacity, hours, address },
             { onSuccess: ({ headline, subheadline, about }: Rewrite) => onCopy({ headline, subheadline, about }) },
           )
         }

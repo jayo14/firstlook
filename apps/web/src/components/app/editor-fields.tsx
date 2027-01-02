@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { photoUrl } from "@/lib/api";
+import { SECTOR_PAGES } from "@/lib/sectors";
 import {
   ACCENTS,
   type Accent,
@@ -28,7 +29,7 @@ export type EditorProps = {
   edit: (change: Partial<PreviewContent>) => void;
 };
 
-function Group({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Group({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-5">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -95,7 +96,7 @@ export function DetailFields({ template, content, errors, edit }: EditorProps & 
   return (
     <Group title="Details">
       <p className="-mt-3 text-muted-foreground">Leave out anything you do not know. The page will not mention it.</p>
-      {DETAILS.filter(({ name }) => name !== "capacity" || template === "event_centre").map(
+      {DETAILS.filter(({ name }) => name !== "capacity" || (content.sector ?? template) === "event_centre").map(
         ({ name, label, ...input }) => (
           <FormField key={name} id={name} label={label} error={errors[name]}>
             {(field) => (
@@ -169,7 +170,8 @@ const ITEM_TITLES: Record<Niche, { title: string; add: string; name: string }> =
 const MAX_ITEMS = 12;
 
 export function ItemFields({ template, content, errors, edit }: EditorProps & { template: Niche }) {
-  const labels = ITEM_TITLES[template];
+  const page = content.sector && SECTOR_PAGES[content.sector];
+  const labels = page ? { title: page.titles.items, ...page.item } : ITEM_TITLES[template];
   const setItem = (index: number, change: Partial<PreviewContent["items"][number]>) =>
     edit({ items: content.items.map((item, position) => (position === index ? { ...item, ...change } : item)) });
   return (

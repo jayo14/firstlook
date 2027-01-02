@@ -1,13 +1,14 @@
 import { create } from "zustand";
 
-import type { Niche, Preview, PreviewContent } from "@/lib/types";
+import { changeSector } from "@/lib/preview-content";
+import type { Niche, Preview, PreviewContent, Sector } from "@/lib/types";
 
 export type Draft = { template_key: Niche; content: PreviewContent; version: number };
 
 type DraftState = {
   drafts: Record<string, Draft>;
   edit: (saved: Preview, change: Partial<PreviewContent>) => void;
-  setTemplate: (saved: Preview, template: Niche) => void;
+  setTemplate: (saved: Preview, kind: { sector: Sector | null; niche: Niche | null }) => void;
   discard: (leadId: string) => void;
 };
 
@@ -24,7 +25,13 @@ export const useDrafts = create<DraftState>()((set) => {
   return {
     drafts: {},
     edit: (saved, change) => update(saved, (draft) => ({ ...draft, content: { ...draft.content, ...change } })),
-    setTemplate: (saved, template_key) => update(saved, (draft) => ({ ...draft, template_key })),
+    setTemplate: (saved, { sector, niche }) =>
+      update(saved, (draft) => ({
+        ...draft,
+        // For a sector, the API sets the type when the draft is saved.
+        template_key: niche ?? draft.template_key,
+        content: changeSector(draft.content, sector),
+      })),
     discard: (leadId) =>
       set(({ drafts }) => ({ drafts: Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== leadId)) })),
   };

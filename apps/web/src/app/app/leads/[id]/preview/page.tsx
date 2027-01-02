@@ -8,30 +8,22 @@ import { toast } from "sonner";
 
 import { AiRewrite } from "@/components/app/ai-rewrite";
 import { AuditFields, CopyFields, DetailFields, ItemFields, LookFields } from "@/components/app/editor-fields";
+import { KindSelect } from "@/components/app/kind-select";
 import { LiveSwitch } from "@/components/app/live-switch";
 import { LoadFailed } from "@/components/app/page-parts";
+import { ActionFields, ServiceFields, TrustFields } from "@/components/app/sector-fields";
 import { ConceptView } from "@/components/preview/concept-view";
 import { PhoneFrame } from "@/components/preview/phone-frame";
 import { PreviewPage } from "@/components/preview/preview-page";
 import { Button } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
-import { NICHE_LABELS } from "@/lib/labels";
 import { toPreviewPhotos } from "@/lib/photos";
+import { withoutBlanks } from "@/lib/preview-content";
 import { useLead, usePhotos, usePreview, usePreviewAction, useProfile, useSavePreview } from "@/lib/queries";
-import { COPY_FIELDS, NICHES, type Lead, type Niche, type Photo, type Preview, type PreviewContent } from "@/lib/types";
+import { readKind, toKind } from "@/lib/sectors";
+import { COPY_FIELDS, type Lead, type Photo, type Preview, type PreviewContent } from "@/lib/types";
 import { toDraft, useDrafts } from "@/stores/drafts";
-
-/** Blank rows are only a place to type. They are dropped before saving. */
-function withoutBlanks(content: PreviewContent): PreviewContent {
-  return {
-    ...content,
-    features: content.features.filter((feature) => feature.trim()),
-    items: content.items.filter((item) => item.name.trim() || item.detail.trim() || item.price.trim()),
-    audit: content.audit && { ...content.audit, tips: content.audit.tips.filter((tip) => tip.trim()) },
-  };
-}
 
 export default function PreviewStep() {
   const { id } = useParams<{ id: string }>();
@@ -131,17 +123,11 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
           <label htmlFor="template" className="text-[15px] font-medium">
             Template
           </label>
-          <NativeSelect
+          <KindSelect
             id="template"
-            value={draft.template_key}
-            onChange={(event) => setTemplate(preview, event.target.value as Niche)}
-          >
-            {NICHES.map((niche) => (
-              <NativeSelectOption key={niche} value={niche}>
-                {NICHE_LABELS[niche]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            value={toKind({ sector: content.sector, niche: draft.template_key })}
+            onKind={(kind) => setTemplate(preview, readKind(kind))}
+          />
         </div>
         <CopyFields
           content={content}
@@ -156,8 +142,15 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
           }
         />
         <LookFields photos={photos} content={content} errors={errors} edit={change} />
+        {content.sector && <ServiceFields sector={content.sector} content={content} errors={errors} edit={change} />}
         <DetailFields template={draft.template_key} content={content} errors={errors} edit={change} />
         <ItemFields template={draft.template_key} content={content} errors={errors} edit={change} />
+        {content.sector && (
+          <>
+            <TrustFields sector={content.sector} content={content} errors={errors} edit={change} />
+            <ActionFields sector={content.sector} content={content} errors={errors} edit={change} />
+          </>
+        )}
         {preview.is_concept && <AuditFields lead={lead} content={content} errors={errors} edit={change} />}
       </div>
 
@@ -220,6 +213,7 @@ function Editor({ lead, photos, preview }: { lead: Lead; photos: Photo[]; previe
               embedded
               {...page}
               opportunity={lead.opportunity}
+              websiteStatus={lead.website_status}
               maker={maker}
               audit={shown.audit}
               showBefore={shown.show_before}
