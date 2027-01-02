@@ -225,7 +225,8 @@ test("a call has its script, and its result plans the next step", async ({ page 
 });
 
 test("a sector lead is filtered, exported and gets its own page", async ({ page, browser }) => {
-  const noErrors = watchErrors(page);
+  // Publishing is refused once, because a customer has no name yet.
+  const noErrors = watchErrors(page, /422 \(Unprocessable/);
   await signIn(page);
   await page.goto("/app/leads?add=1");
   await page.getByLabel("Business name").fill("Olumo Rock Quarry");
