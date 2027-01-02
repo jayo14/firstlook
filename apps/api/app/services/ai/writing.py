@@ -57,6 +57,8 @@ def collect_facts(lead: Lead, typed: RewriteRequest) -> dict[str, Any]:
         "business_name": lead.business_name,
         "type": kind_name(lead),
         "area": lead.area,
+        "services": [service for service in typed.services if service],
+        "areas_served": [place for place in typed.coverage if place],
         "features": [feature for feature in typed.features if feature],
         "capacity": typed.capacity,
         "hours": typed.hours,

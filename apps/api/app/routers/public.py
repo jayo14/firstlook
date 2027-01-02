@@ -12,7 +12,18 @@ from app.core.errors import not_found
 from app.core.rate_limit import enforce_limit
 from app.core.security import client_ip
 from app.deps import Db
-from app.models import EventKind, Lead, LeadStatus, Opportunity, Photo, PhotoStatus, Preview, PreviewView, User
+from app.models import (
+    EventKind,
+    Lead,
+    LeadStatus,
+    Opportunity,
+    Photo,
+    PhotoStatus,
+    Preview,
+    PreviewView,
+    User,
+    WebsiteStatus,
+)
 from app.schemas import Maker, PhotoOut, PreviewContent, PublicPreview, ViewReport
 from app.services.auth import find_session_user
 from app.services.events import advance, log
@@ -60,6 +71,7 @@ async def read_public_preview(slug: Slug, request: Request, db: Db) -> PublicPre
         instagram_handle=lead.instagram_handle,
         is_concept=preview.is_concept,
         opportunity=Opportunity(lead.opportunity),
+        website_status=WebsiteStatus(lead.website_status),
         # Once the site belongs to the client, the person who made it is no longer shown.
         maker=Maker(
             name=maker.brand_name or maker.display_name,

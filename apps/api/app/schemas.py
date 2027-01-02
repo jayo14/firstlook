@@ -476,6 +476,34 @@ class PreviewItem(Input):
     is_sample: bool = False
 
 
+Action = Literal["quote", "consultation", "booking"]
+
+
+class PreviewService(Input):
+    name: _line(80, 1)  # type: ignore[valid-type]
+    detail: _line(160) = ""  # type: ignore[valid-type]
+    # A usual service of the sector, not one this business named. The page marks it as an example.
+    is_sample: bool = False
+
+
+class Certification(Input):
+    name: _line(100, 1)  # type: ignore[valid-type]
+    number: _line(60) = ""  # type: ignore[valid-type]
+
+
+class TeamMember(Input):
+    name: _line(80, 1)  # type: ignore[valid-type]
+    role: _line(80) = ""  # type: ignore[valid-type]
+
+
+class Testimonial(Input):
+    """Words of a real customer. Who said it and where it was read are required, so none can be made up in passing."""
+
+    quote: _text(400, 1)  # type: ignore[valid-type]
+    author: _line(80, 1)  # type: ignore[valid-type]
+    source: _line(80, 1)  # type: ignore[valid-type]
+
+
 class ReviewCount(Input):
     rating: Annotated[
         Decimal, Field(ge=0, le=5, decimal_places=1), PlainSerializer(float, return_type=float, when_used="json")
@@ -508,12 +536,28 @@ class PreviewContent(Input):
     audit: Audit | None = None
     # Lines written by AI that the person has not confirmed yet.
     unreviewed: list[CopyField] = Field(default_factory=list, max_length=3)
+    # Decides the layout. Without one, the page uses the general template of its type.
+    sector: Sector | None = None
+    services: list[PreviewService] = Field(default_factory=list, max_length=12)
+    certifications: list[Certification] = Field(default_factory=list, max_length=8)
+    team: list[TeamMember] = Field(default_factory=list, max_length=8)
+    coverage: list[_line(60, 1)] = Field(default_factory=list, max_length=12)  # type: ignore[valid-type]
+    testimonials: list[Testimonial] = Field(default_factory=list, max_length=6)
+    # None uses the usual one of the sector.
+    action: Action | None = None
+    whatsapp_message: _text(300) = ""  # type: ignore[valid-type]
 
 
 class PreviewSave(Input):
     template_key: Niche
     content: PreviewContent
     version: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def match_template(self) -> Self:
+        if self.content.sector:
+            self.template_key = SECTORS[self.content.sector].niche
+        return self
 
 
 class PreviewOut(BaseModel):
@@ -563,6 +607,7 @@ class PublicPreview(BaseModel):
     instagram_handle: str | None
     is_concept: bool
     opportunity: Opportunity
+    website_status: WebsiteStatus
     maker: Maker | None
     content: PreviewContent
     photos: list[PhotoOut]
@@ -781,6 +826,8 @@ class FactItem(Input):
 class RewriteRequest(Input):
     """What the person has typed about the business so far, saved or not."""
 
+    services: list[_line(80)] = Field(default_factory=list, max_length=12)  # type: ignore[valid-type]
+    coverage: list[_line(60)] = Field(default_factory=list, max_length=12)  # type: ignore[valid-type]
     features: list[_line(80)] = Field(default_factory=list, max_length=8)  # type: ignore[valid-type]
     items: list[FactItem] = Field(default_factory=list, max_length=12)
     capacity: _line(40) = ""  # type: ignore[valid-type]

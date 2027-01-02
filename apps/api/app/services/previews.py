@@ -2,6 +2,7 @@ import re
 import secrets
 import unicodedata
 import uuid
+from urllib.parse import quote_plus
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -9,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
-from app.models import EventKind, Lead, LeadStatus, Niche, Photo, PhotoStatus, Preview
-from app.schemas import PreviewContent, PreviewOut, PreviewSave
+from app.models import EventKind, Lead, LeadStatus, Niche, Photo, PhotoStatus, Place, Preview, Sector
+from app.schemas import PreviewContent, PreviewOut, PreviewSave, PreviewService
 from app.services.events import advance, is_paid, log
 from app.services.leads import get_lead
+from app.services.sectors import SECTORS
 
 _SLUG_ATTEMPTS = 5
 
@@ -26,8 +28,31 @@ def make_slug(name: str, area: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-") or "preview"
 
 
-def starter_content(lead: Lead) -> PreviewContent:
-    """First words for a new preview. They only repeat what the lead already says."""
+def map_search(name: str, address: str) -> str:
+    return f"https://www.google.com/maps/search/?api=1&query={quote_plus(f'{name}, {address}')}"
+
+
+def starter_content(lead: Lead, address: str = "") -> PreviewContent:
+    """First words for a new preview. They only repeat what the lead and its public listing already say."""
+    content = _sector_content(lead, Sector(lead.sector)) if lead.sector else _general_content(lead)
+    if address:
+        content.address, content.map_url = address, map_search(lead.business_name, address)[:500]
+    return content
+
+
+def _sector_content(lead: Lead, sector: Sector) -> PreviewContent:
+    info, name, area = SECTORS[sector], lead.business_name, lead.area
+    return PreviewContent(
+        sector=sector,
+        headline=info.headline.format(area=area)[:90],
+        subheadline=info.line,
+        about=f"{name} is {info.noun} in {area}. Send a message and say what you need.",
+        services=[PreviewService(name=example, is_sample=True) for example in info.examples],
+        whatsapp_message=f"Hello {name}. {info.message}",
+    )
+
+
+def _general_content(lead: Lead) -> PreviewContent:
     name, area = lead.business_name, lead.area
     match Niche(lead.niche):
         case Niche.EVENT_CENTRE:
@@ -105,7 +130,8 @@ async def start_preview(db: AsyncSession, user_id: uuid.UUID, lead_id: uuid.UUID
     if existing is not None:
         return existing
 
-    content = starter_content(lead)
+    place = await db.get(Place, lead.place_id) if lead.place_id else None
+    content = starter_content(lead, place.address if place else "")
     content.photo_ids = list(
         await db.scalars(
             select(Photo.id)
