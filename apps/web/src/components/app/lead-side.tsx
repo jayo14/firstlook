@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/api";
-import { formatPhone } from "@/lib/labels";
+import { CALL_STATUS_LABELS, formatPhone, WEBSITE_STATUS_LABELS } from "@/lib/labels";
 import { useDeleteLead, useUpdateLead } from "@/lib/queries";
 import type { Lead } from "@/lib/types";
 import { useDrafts } from "@/stores/drafts";
@@ -45,6 +45,8 @@ function Details({ lead }: { lead: Lead }) {
     ["Instagram", lead.instagram_handle && `@${lead.instagram_handle}`],
     ["Facebook", lead.facebook_url?.replace(/^https?:\/\/(www\.)?/, "")],
     ["Old website", lead.existing_url?.replace(/^https?:\/\/(www\.)?/, "")],
+    ["Status", WEBSITE_STATUS_LABELS[lead.website_status]],
+    ["Last call", CALL_STATUS_LABELS[lead.call_outcome ?? "not_called"]],
   ] as const;
   return (
     <Panel

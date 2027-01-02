@@ -7,10 +7,24 @@ import { NextStepButton } from "@/components/app/next-step";
 import { StatusBadge } from "@/components/app/page-parts";
 import { StatusSelect } from "@/components/app/status-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatMoney, NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
+import { CALL_STATUS_LABELS, formatMoney, kindLabel, WEBSITE_STATUS_LABELS } from "@/lib/labels";
 import type { ListedLead } from "@/lib/types";
 
 const column = createColumnHelper<ListedLead>();
+
+/** A few reviews is the one reason that the state of the website does not show. */
+function Facts({ lead }: { lead: ListedLead }) {
+  return (
+    <>
+      <span className="block leading-snug">
+        {lead.opportunity === "few_reviews" ? "Few reviews" : WEBSITE_STATUS_LABELS[lead.website_status]}
+      </span>
+      <span className="block text-sm text-muted-foreground">
+        {CALL_STATUS_LABELS[lead.call_outcome ?? "not_called"]}
+      </span>
+    </>
+  );
+}
 
 const columns = [
   column.accessor("business_name", {
@@ -18,11 +32,14 @@ const columns = [
     cell: ({ row, getValue }) => (
       <Link href={`/app/leads/${row.original.id}`} className="block py-2 text-base leading-snug font-medium">
         {getValue()}
-        <span className="block text-sm font-normal text-muted-foreground">{NICHE_LABELS[row.original.niche]}</span>
+        <span className="block text-sm font-normal text-muted-foreground">{kindLabel(row.original)}</span>
       </Link>
     ),
   }),
-  column.accessor("opportunity", { header: "Why", cell: ({ getValue }) => OPPORTUNITY_LABELS[getValue()] }),
+  column.accessor("website_status", {
+    header: "Website and call",
+    cell: ({ row: { original: lead } }) => <Facts lead={lead} />,
+  }),
   column.accessor("area", { header: "Area" }),
   column.accessor("status", { header: "Stage", cell: ({ row }) => <StatusSelect lead={row.original} /> }),
   column.accessor("deal_value", {
@@ -54,7 +71,10 @@ export function LeadsTable({ leads }: { leads: ListedLead[] }) {
             <Link href={`/app/leads/${lead.id}`} className="flex items-center justify-between gap-4">
               <span className="min-w-0">
                 <span className="block truncate text-lg font-medium">{lead.business_name}</span>
-                <span className="text-muted-foreground">{lead.area}</span>
+                <span className="block truncate text-muted-foreground">
+                  {kindLabel(lead)} in {lead.area}
+                </span>
+                <span className="text-muted-foreground">{WEBSITE_STATUS_LABELS[lead.website_status]}</span>
               </span>
               <StatusBadge status={lead.status} />
             </Link>

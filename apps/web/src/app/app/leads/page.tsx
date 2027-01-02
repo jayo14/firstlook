@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { KindSelect } from "@/components/app/kind-select";
 import { LeadBoard } from "@/components/app/lead-board";
 import { LeadSheet } from "@/components/app/lead-form";
 import { LeadsTable } from "@/components/app/leads-table";
@@ -15,23 +16,50 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { NICHE_LABELS, OPPORTUNITY_LABELS, STATUS_LABELS } from "@/lib/labels";
-import { useCreateLead, useLeads, type LeadFilters } from "@/lib/queries";
-import { LEAD_STATUSES, NICHES, OPPORTUNITIES, type LeadStatus, type Niche, type Opportunity } from "@/lib/types";
+import {
+  CALL_STATUS_LABELS,
+  FOLLOW_UP_LABELS,
+  OPPORTUNITY_LABELS,
+  STATUS_LABELS,
+  WEBSITE_STATUS_LABELS,
+} from "@/lib/labels";
+import { leadParams, useCreateLead, useLeads, type LeadFilters } from "@/lib/queries";
+import { readKind } from "@/lib/sectors";
+import {
+  CALL_STATUSES,
+  FOLLOW_UP_TIMES,
+  LEAD_STATUSES,
+  NICHES,
+  OPPORTUNITIES,
+  SECTORS,
+  WEBSITE_STATUSES,
+} from "@/lib/types";
 
 const SEARCH_DELAY_MS = 250;
 const FILTER = "rounded-full text-ellipsis sm:w-36";
 const VIEW_BUTTON = "data-[state=on]:bg-background h-9 rounded-full! px-4 text-[15px] data-[state=on]:shadow-sm";
 
+const CHOICES = [
+  { name: "website_status", label: "Website", any: "Any website", options: WEBSITE_STATUS_LABELS },
+  { name: "call_status", label: "Last call", any: "Any call", options: CALL_STATUS_LABELS },
+  { name: "follow_up", label: "Next follow-up", any: "Any follow-up", options: FOLLOW_UP_LABELS },
+  { name: "opportunity", label: "Why they need you", any: "Any reason", options: OPPORTUNITY_LABELS },
+] as const;
+
 function readFilters(params: URLSearchParams): LeadFilters {
-  const status = params.get("status") as LeadStatus;
-  const niche = params.get("niche") as Niche;
-  const opportunity = params.get("opportunity") as Opportunity;
+  /** The address can hold anything, so only known values are used. */
+  function known<T extends string>(name: string, values: readonly T[]): T | "" {
+    return values.find((value) => value === params.get(name)) ?? "";
+  }
   return {
     q: (params.get("q") ?? "").slice(0, 80),
-    status: LEAD_STATUSES.includes(status) ? status : "",
-    niche: NICHES.includes(niche) ? niche : "",
-    opportunity: OPPORTUNITIES.includes(opportunity) ? opportunity : "",
+    status: known("status", LEAD_STATUSES),
+    niche: known("niche", NICHES),
+    sector: known("sector", SECTORS),
+    opportunity: known("opportunity", OPPORTUNITIES),
+    website_status: known("website_status", WEBSITE_STATUSES),
+    call_status: known("call_status", CALL_STATUSES),
+    follow_up: known("follow_up", FOLLOW_UP_TIMES),
     area: (params.get("area") ?? "").slice(0, 60),
     page: Math.max(1, Math.min(10_000, Number.parseInt(params.get("page") ?? "1", 10) || 1)),
   };
@@ -65,7 +93,10 @@ export default function LeadsPage() {
     return () => clearTimeout(timer);
   });
 
-  const filtered = Boolean(filters.q || filters.status || filters.niche || filters.opportunity || filters.area);
+  const chosen = { ...filters, page: 0 };
+  const filtered = Object.values(chosen).some(Boolean);
+  // The file holds every match, not only this page. The board shows all stages, so its file does too.
+  const exported = leadParams(isBoard ? { ...chosen, status: "" } : chosen);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
 
   return (
@@ -75,6 +106,11 @@ export default function LeadsPage() {
           <>
             <Button asChild variant="outline">
               <Link href="/app/leads/import">Import a CSV</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <a href={`/api/leads/export?${exported}`} download>
+                Export call list
+              </a>
             </Button>
             <Button variant="outline" onClick={() => setParams({ add: "1" })}>
               Add a lead
@@ -128,32 +164,32 @@ export default function LeadsPage() {
             ))}
           </NativeSelect>
         )}
-        <NativeSelect
-          aria-label="Type"
+        <KindSelect
+          aria-label="Sector"
+          any="Any sector"
           className={FILTER}
-          value={filters.niche}
-          onChange={(event) => setParams({ niche: event.target.value })}
-        >
-          <NativeSelectOption value="">Any type</NativeSelectOption>
-          {NICHES.map((niche) => (
-            <NativeSelectOption key={niche} value={niche}>
-              {NICHE_LABELS[niche]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Why they need you"
-          className={FILTER}
-          value={filters.opportunity}
-          onChange={(event) => setParams({ opportunity: event.target.value })}
-        >
-          <NativeSelectOption value="">Any reason</NativeSelectOption>
-          {OPPORTUNITIES.map((opportunity) => (
-            <NativeSelectOption key={opportunity} value={opportunity}>
-              {OPPORTUNITY_LABELS[opportunity]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          value={filters.sector ? `sector:${filters.sector}` : filters.niche ? `niche:${filters.niche}` : ""}
+          onKind={(kind) => {
+            const { sector, niche } = readKind(kind);
+            setParams({ sector: sector ?? "", niche: niche ?? "" });
+          }}
+        />
+        {CHOICES.map(({ name, label, any, options }) => (
+          <NativeSelect
+            key={name}
+            aria-label={label}
+            className={FILTER}
+            value={filters[name]}
+            onChange={(event) => setParams({ [name]: event.target.value })}
+          >
+            <NativeSelectOption value="">{any}</NativeSelectOption>
+            {Object.entries(options).map(([value, text]) => (
+              <NativeSelectOption key={value} value={value}>
+                {text}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ))}
         <NativeSelect
           aria-label="Area"
           className={FILTER}
@@ -172,7 +208,7 @@ export default function LeadsPage() {
             variant="ghost"
             onClick={() => {
               setSearch("");
-              setParams({ q: "", status: "", niche: "", opportunity: "", area: "" });
+              setParams(Object.fromEntries(Object.keys(chosen).map((name) => [name, ""])));
             }}
           >
             Clear

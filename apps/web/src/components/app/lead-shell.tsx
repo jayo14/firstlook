@@ -10,7 +10,7 @@ import { StatusSelect } from "@/components/app/status-select";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
-import { NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
+import { kindLabel, OPPORTUNITY_LABELS } from "@/lib/labels";
 import { useLead } from "@/lib/queries";
 
 const STEPS = [
@@ -48,7 +48,7 @@ export function LeadShell({ leadId, children }: { leadId: string; children: Reac
                 {lead.business_name}
               </h1>
               <p className="text-muted-foreground">
-                {OPPORTUNITY_LABELS[lead.opportunity]}. {NICHE_LABELS[lead.niche]} in {lead.area}
+                {OPPORTUNITY_LABELS[lead.opportunity]}. {kindLabel(lead)} in {lead.area}
               </p>
             </div>
           ) : (

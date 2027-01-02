@@ -82,7 +82,7 @@ export function CommandMenu() {
 }
 
 function LeadResults({ q, onPick }: { q: string; onPick: (href: string) => void }) {
-  const { data } = useLeads({ q, status: "", niche: "", opportunity: "", area: "", page: 1, page_size: 6 });
+  const { data } = useLeads({ q, page: 1, page_size: 6 });
   if (!data?.items.length) return null;
   return (
     <CommandGroup heading="Leads">

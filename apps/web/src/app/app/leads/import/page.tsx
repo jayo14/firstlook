@@ -12,13 +12,14 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { errorMessage } from "@/lib/api";
 import { readCsv } from "@/lib/csv";
-import { NICHE_LABELS } from "@/lib/labels";
+import { NICHE_LABELS, SECTOR_LABELS } from "@/lib/labels";
 import { useImportLeads } from "@/lib/queries";
-import { NICHES, type ImportColumn, type ImportResult, type ImportRow } from "@/lib/types";
+import { type ImportColumn, type ImportResult, type ImportRow } from "@/lib/types";
 
 const COLUMN_LABELS: Record<ImportColumn, string> = {
   business_name: "Business name",
-  niche: "Type",
+  niche: "Sector",
+  website_status: "Website status",
   area: "Area",
   phone: "Phone",
   email: "Email",
@@ -27,7 +28,9 @@ const COLUMN_LABELS: Record<ImportColumn, string> = {
   notes: "Notes",
 };
 
-const EXAMPLE = "business_name,niche,area,phone,email,instagram_url,existing_url,notes";
+const EXAMPLE = "business_name,niche,area,phone,email,instagram_url,existing_url,website_status,notes";
+// A sector wins over a type with the same name, as it does in the API.
+const TYPES = Object.entries({ ...NICHE_LABELS, ...SECTOR_LABELS });
 
 /** The API names the Instagram column after the lead field it fills. */
 const toColumn = (field: string) => (field === "instagram_handle" ? "instagram_url" : field) as ImportColumn;
@@ -176,14 +179,14 @@ export default function ImportPage() {
                       <div key={field} className="flex flex-col gap-1.5">
                         {column === "niche" ? (
                           <NativeSelect {...shared} onChange={(event) => edit(index, column, event.target.value)}>
-                            {!NICHES.some((niche) => niche === shared.value) && (
+                            {!TYPES.some(([value]) => value === shared.value) && (
                               <NativeSelectOption value={shared.value}>
-                                {shared.value || "Choose a type"}
+                                {shared.value || "Choose a sector"}
                               </NativeSelectOption>
                             )}
-                            {NICHES.map((niche) => (
-                              <NativeSelectOption key={niche} value={niche}>
-                                {NICHE_LABELS[niche]}
+                            {TYPES.map(([value, label]) => (
+                              <NativeSelectOption key={value} value={value}>
+                                {label}
                               </NativeSelectOption>
                             ))}
                           </NativeSelect>

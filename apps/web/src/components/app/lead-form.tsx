@@ -3,14 +3,16 @@
 import { useState, type FormEvent } from "react";
 
 import { FormField } from "@/components/app/form-field";
+import { KindSelect } from "@/components/app/kind-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ApiError, errorMessage } from "@/lib/api";
-import { formatPhone, NICHE_LABELS, OPPORTUNITY_LABELS } from "@/lib/labels";
+import { formatPhone, OPPORTUNITY_LABELS, WEBSITE_STATUS_LABELS } from "@/lib/labels";
 import type { LeadInput } from "@/lib/queries";
-import { NICHES, OPPORTUNITIES, type Lead, type Niche, type Opportunity } from "@/lib/types";
+import { readKind, toKind, type Kind } from "@/lib/sectors";
+import { OPPORTUNITIES, WEBSITE_STATUSES, type Lead, type Opportunity, type WebsiteStatus } from "@/lib/types";
 
 const TEXT_FIELDS = [
   { name: "business_name", label: "Business name", maxLength: 80, required: true },
@@ -22,7 +24,11 @@ const TEXT_FIELDS = [
   { name: "existing_url", label: "Old or broken website", maxLength: 500, placeholder: "www." },
 ] as const;
 
-type Values = Record<(typeof TEXT_FIELDS)[number]["name"], string> & { niche: Niche; opportunity: Opportunity };
+type Values = Record<(typeof TEXT_FIELDS)[number]["name"], string> & {
+  kind: Kind;
+  opportunity: Opportunity;
+  website_status: WebsiteStatus;
+};
 
 export function LeadSheet({
   open,
@@ -55,12 +61,13 @@ export function LeadSheet({
 function LeadForm({ lead, save }: { lead?: Lead; save: (values: LeadInput) => Promise<unknown> }) {
   const [values, setValues] = useState<Values>({
     business_name: lead?.business_name ?? "",
-    niche: lead?.niche ?? "event_centre",
+    kind: lead ? toKind(lead) : "sector:construction",
     area: lead?.area ?? "",
     phone: lead?.phone ? formatPhone(lead.phone) : "",
     email: lead?.email ?? "",
     facebook_url: lead?.facebook_url ?? "",
     opportunity: lead?.opportunity ?? "no_website",
+    website_status: lead?.website_status ?? "unsure",
     instagram_handle: lead?.instagram_handle ? `@${lead.instagram_handle}` : "",
     existing_url: lead?.existing_url ?? "",
   });
@@ -73,7 +80,9 @@ function LeadForm({ lead, save }: { lead?: Lead; save: (values: LeadInput) => Pr
     setBusy(true);
     setError(null);
     try {
-      await save(values);
+      const { kind, ...details } = values;
+      const { sector, niche } = readKind(kind);
+      await save({ ...details, sector, ...(niche && { niche }) });
     } catch (caught) {
       setError(caught);
       setBusy(false);
@@ -82,16 +91,26 @@ function LeadForm({ lead, save }: { lead?: Lead; save: (values: LeadInput) => Pr
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-5 p-6">
-      <FormField id="lead-niche" label="Type" error={fields.niche}>
+      <FormField id="lead-kind" label="Sector" error={fields.sector ?? fields.niche}>
+        {(field) => (
+          <KindSelect {...field} value={values.kind} onKind={(kind) => setValues({ ...values, kind: kind as Kind })} />
+        )}
+      </FormField>
+      <FormField
+        id="lead-website"
+        label="Their website"
+        hint="Leave it as not checked, and FirstLook looks for one."
+        error={fields.website_status}
+      >
         {(field) => (
           <NativeSelect
             {...field}
-            value={values.niche}
-            onChange={(event) => setValues({ ...values, niche: event.target.value as Niche })}
+            value={values.website_status}
+            onChange={(event) => setValues({ ...values, website_status: event.target.value as WebsiteStatus })}
           >
-            {NICHES.map((niche) => (
-              <NativeSelectOption key={niche} value={niche}>
-                {NICHE_LABELS[niche]}
+            {WEBSITE_STATUSES.map((status) => (
+              <NativeSelectOption key={status} value={status}>
+                {WEBSITE_STATUS_LABELS[status]}
               </NativeSelectOption>
             ))}
           </NativeSelect>

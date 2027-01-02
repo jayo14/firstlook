@@ -12,7 +12,7 @@ import {
   formatCall,
   formatMoney,
   isPast,
-  NICHE_LABELS,
+  kindLabel,
   OPPORTUNITY_LABELS,
   STATUS_LABELS,
   timeAgo,
@@ -91,7 +91,7 @@ function ToCall({ leads }: { leads: Lead[] }) {
           <Row
             key={lead.id}
             lead={lead}
-            note={`${OPPORTUNITY_LABELS[lead.opportunity]}. ${NICHE_LABELS[lead.niche]} in ${lead.area}`}
+            note={`${OPPORTUNITY_LABELS[lead.opportunity]}. ${kindLabel(lead)} in ${lead.area}`}
           >
             <Button asChild>
               <Link href={`/app/leads/${lead.id}/call`}>Call</Link>
@@ -191,7 +191,7 @@ function NextUp({ data }: { data: Dashboard }) {
       )}
       <ul>
         {replies.map((lead) => (
-          <Row key={lead.id} lead={lead} note={`Replied. ${NICHE_LABELS[lead.niche]} in ${lead.area}`}>
+          <Row key={lead.id} lead={lead} note={`Replied. ${kindLabel(lead)} in ${lead.area}`}>
             <Button asChild>
               <Link href={`/app/leads/${lead.id}`}>Open</Link>
             </Button>
@@ -209,7 +209,7 @@ function NextUp({ data }: { data: Dashboard }) {
           </li>
         )}
         {ready.map((lead) => (
-          <Row key={lead.id} lead={lead} note={`Preview ready. ${NICHE_LABELS[lead.niche]} in ${lead.area}`}>
+          <Row key={lead.id} lead={lead} note={`Preview ready. ${kindLabel(lead)} in ${lead.area}`}>
             <Button asChild variant="outline">
               <Link href={`/app/leads/${lead.id}/message`}>Message</Link>
             </Button>
