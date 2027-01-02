@@ -14,6 +14,7 @@ const SITE_TEXT: Record<FoundPlace["site_state"], string> = {
   social: "Social page only",
   unchecked: "Checking the website",
   broken: "Website does not load",
+  parked: "Parked or empty website",
   insecure: "Website is not secure",
   working: "Website works",
 };

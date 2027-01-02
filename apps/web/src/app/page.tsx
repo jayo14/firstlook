@@ -63,7 +63,7 @@ export default function LandingPage() {
               Businesses that can <em className={SERIF}>pay you</em>
             </h2>
             <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
-              FirstLook searches fourteen kinds. One customer is worth a lot to each of them, and a website would take
+              FirstLook searches sixteen kinds. One customer is worth a lot to each of them, and a website would take
               work off their hands.
             </p>
           </div>

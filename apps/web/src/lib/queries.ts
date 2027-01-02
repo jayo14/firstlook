@@ -9,11 +9,13 @@ import type {
   AiProvider,
   Area,
   Bucket,
+  CallStatus,
   Channel,
   Currency,
   Dashboard,
   FinderPage,
   FollowUps,
+  FollowUpTime,
   ImportResult,
   ImportRow,
   Lead,
@@ -36,24 +38,40 @@ import type {
   Rewrite,
   RewriteFacts,
   SavedSearch,
+  Sector,
   ToolKey,
   TradeChoice,
   CallOutcome,
   Script,
+  WebsiteStatus,
 } from "@/lib/types";
 
 export type LeadFilters = {
   q: string;
   status: LeadStatus | "";
   niche: Niche | "";
+  sector: Sector | "";
+  website_status: WebsiteStatus | "";
+  call_status: CallStatus | "";
+  follow_up: FollowUpTime | "";
   opportunity: Opportunity | "";
   area: string;
   page: number;
   page_size?: number;
 };
-export type LeadInput = Pick<Lead, "business_name" | "niche" | "area"> &
-  Partial<
-    Pick<Lead, "phone" | "email" | "instagram_handle" | "facebook_url" | "existing_url" | "opportunity" | "notes">
+export type LeadInput = Pick<Lead, "business_name" | "area"> & { niche?: Niche } & Partial<
+    Pick<
+      Lead,
+      | "sector"
+      | "website_status"
+      | "phone"
+      | "email"
+      | "instagram_handle"
+      | "facebook_url"
+      | "existing_url"
+      | "opportunity"
+      | "notes"
+    >
   >;
 export type LeadChanges = Partial<
   LeadInput & Pick<Lead, "status" | "verification_checks" | "call_at" | "deal_value" | "currency" | "handover_notes">
@@ -81,6 +99,12 @@ export type PaymentInput = {
   total: number;
   deposit_percent: number;
 };
+
+export function leadParams(filters: Partial<LeadFilters>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, String(value));
+  return params;
+}
 
 const keys = {
   profile: ["profile"],
@@ -160,9 +184,8 @@ export function useDashboard() {
   return useQuery({ queryKey: keys.dashboard, queryFn: () => api<Dashboard>("/dashboard") });
 }
 
-export function useLeads(filters: LeadFilters) {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, String(value));
+export function useLeads(filters: Partial<LeadFilters>) {
+  const params = leadParams(filters);
   return useQuery({
     queryKey: [...keys.leads, filters],
     queryFn: () => api<LeadPage>(`/leads?${params}`),

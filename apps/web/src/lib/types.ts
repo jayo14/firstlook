@@ -29,6 +29,36 @@ export const NICHES = [
 ] as const;
 export type Niche = (typeof NICHES)[number];
 
+/** The sectors worth a cold call. A sector is narrower than a niche, and decides it. */
+export const SECTORS = [
+  "construction",
+  "quarry",
+  "law_firm",
+  "real_estate",
+  "logistics",
+  "clinic",
+  "private_school",
+  "event_centre",
+  "hotel_shortlet",
+  "auto",
+  "solar",
+  "manufacturing",
+] as const;
+export type Sector = (typeof SECTORS)[number];
+
+export const WEBSITE_STATUSES = ["none", "dead", "parked", "unsure", "live"] as const;
+export type WebsiteStatus = (typeof WEBSITE_STATUSES)[number];
+
+export const CALL_STATUSES = ["not_called", "no_answer", "call_back", "interested", "not_interested"] as const;
+export type CallStatus = (typeof CALL_STATUSES)[number];
+
+export const FOLLOW_UP_TIMES = ["due", "week", "later", "none"] as const;
+export type FollowUpTime = (typeof FOLLOW_UP_TIMES)[number];
+
+/** What the main button of a page asks for. */
+export const ACTIONS = ["quote", "consultation", "booking"] as const;
+export type Action = (typeof ACTIONS)[number];
+
 export const OPPORTUNITIES = ["no_website", "broken_website", "few_reviews"] as const;
 export type Opportunity = (typeof OPPORTUNITIES)[number];
 
@@ -49,6 +79,8 @@ export const TRADES = [
   "event_centres",
   "real_estate",
   "construction",
+  "quarries",
+  "manufacturing",
   "solar",
   "furniture",
   "law_firms",
@@ -104,6 +136,7 @@ export type Lead = {
   id: string;
   business_name: string;
   niche: Niche;
+  sector: Sector | null;
   area: string;
   phone: string | null;
   email: string | null;
@@ -112,6 +145,7 @@ export type Lead = {
   existing_url: string | null;
   found_website: string | null;
   site_checked_at: string | null;
+  website_status: WebsiteStatus;
   /** What Google Maps showed on `rated_at`. Without a listing both are null. */
   rating: number | null;
   reviews: number | null;
@@ -128,6 +162,8 @@ export type Lead = {
   verification_checks: Checks;
   notes: string;
   call_at: string | null;
+  /** How the last call went, or null when nobody has called. */
+  call_outcome: CallOutcome | null;
   last_pitched_at: string | null;
   created_at: string;
 };
@@ -215,6 +251,7 @@ export const IMPORT_COLUMNS = [
   "email",
   "instagram_url",
   "existing_url",
+  "website_status",
   "notes",
 ] as const;
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
@@ -231,6 +268,13 @@ export type Photo = {
   width: number | null;
   height: number | null;
 };
+
+/** `is_sample` marks a usual service of the sector, which the business has not confirmed. */
+export type PreviewService = { name: string; detail: string; is_sample: boolean };
+export type Certification = { name: string; number: string };
+export type TeamMember = { name: string; role: string };
+/** Words of a real customer, with who said them and where they were read. */
+export type Testimonial = { quote: string; author: string; source: string };
 
 export type PreviewItem = { name: string; detail: string; price: string; is_sample: boolean };
 
@@ -252,6 +296,14 @@ export type PreviewContent = {
   show_before: boolean;
   audit: Audit | null;
   unreviewed: CopyField[];
+  sector: Sector | null;
+  services: PreviewService[];
+  certifications: Certification[];
+  team: TeamMember[];
+  coverage: string[];
+  testimonials: Testimonial[];
+  action: Action | null;
+  whatsapp_message: string;
 };
 
 export type Preview = {
@@ -294,6 +346,7 @@ export type PublicPreview = {
   instagram_handle: string | null;
   is_concept: boolean;
   opportunity: Opportunity;
+  website_status: WebsiteStatus;
   maker: Maker | null;
   content: PreviewContent;
   photos: Photo[];
@@ -329,7 +382,7 @@ export type FoundPlace = {
   website: string | null;
   facebook_url: string | null;
   instagram_handle: string | null;
-  site_state: "none" | "social" | "unchecked" | "broken" | "insecure" | "working";
+  site_state: "none" | "social" | "unchecked" | "broken" | "parked" | "insecure" | "working";
   rating: number | null;
   reviews: number | null;
   rated_at: string | null;
@@ -393,7 +446,8 @@ export type AiProvider = {
 
 export type AiOverview = { catalog: AiCatalogItem[]; connected: AiProvider[] };
 
-export type RewriteFacts = Pick<PreviewContent, "features" | "capacity" | "hours" | "address"> & {
+export type RewriteFacts = Pick<PreviewContent, "features" | "capacity" | "hours" | "address" | "coverage"> & {
+  services: string[];
   items: { name: string; detail: string; price: string }[];
 };
 export type Rewrite = { headline: string; subheadline: string; about: string; provider: string; model: string };

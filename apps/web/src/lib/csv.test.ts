@@ -19,6 +19,7 @@ describe("readCsv", () => {
         email: "",
         instagram_url: "",
         existing_url: "",
+        website_status: "",
         notes: 'a "b"',
       },
     ]);

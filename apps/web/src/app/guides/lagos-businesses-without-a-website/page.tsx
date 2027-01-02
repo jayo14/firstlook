@@ -25,6 +25,14 @@ const KINDS: [Trade, number, number][] = [
   ["consultants", 139, 45],
   ["solar", 85, 33],
 ];
+// What these kinds covered on that day. The search looks for more in them now.
+const COUNTED: Partial<Record<Trade, string>> = {
+  clinics: "Hospitals and clinics",
+  construction: "Builders and architects",
+  car_dealers: "Car dealers",
+  logistics: "Logistics and cargo",
+  solar: "Solar, security and cooling",
+};
 const AREAS: [string, number, number][] = [
   ["Ikeja", 3567, 1888],
   ["Lekki", 2233, 1014],
@@ -61,7 +69,7 @@ export default function LagosGuide() {
         head={["Kind of business", ...HEAD.slice(1)]}
         rows={[...KINDS]
           .sort(([, a, b], [, c, d]) => d / c - b / a)
-          .map(([trade, total, without]) => row(TRADE_LABELS[trade], total, without))}
+          .map(([trade, total, without]) => row(COUNTED[trade] ?? TRADE_LABELS[trade], total, without))}
       />
       <p>A few businesses are of two kinds, so the rows add up to slightly more than the total.</p>
 
@@ -80,8 +88,8 @@ export default function LagosGuide() {
           dataset, in its release of 16 December 2026.
         </li>
         <li>
-          We took the fourteen kinds of business that FirstLook searches, and only listings with a phone number, an
-          email address or a social page.
+          We took fourteen kinds of business that FirstLook searches, and only listings with a phone number, an email
+          address or a social page.
         </li>
         <li>Pages on Facebook, Instagram, WhatsApp, link pages and booking sites do not count as a website.</li>
         <li>Public schools, general hospitals and other government bodies were left out by name.</li>

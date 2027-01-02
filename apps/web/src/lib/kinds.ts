@@ -1,4 +1,4 @@
-import type { Niche, Trade } from "@/lib/types";
+import type { Lead, Niche, Sector, Trade } from "@/lib/types";
 
 /** The list in the search, in groups. Each line says what a website would take off their hands. */
 export const TRADE_GROUPS: { label: string; trades: { value: Trade; gain: string }[] }[] = [
@@ -19,9 +19,11 @@ export const TRADE_GROUPS: { label: string; trades: { value: Trade; gain: string
     ],
   },
   {
-    label: "Building and interiors",
+    label: "Building and industry",
     trades: [
       { value: "construction", gain: "Past projects, quotes, site visits" },
+      { value: "quarries", gain: "Price requests by size and tonnage" },
+      { value: "manufacturing", gain: "Product list, bulk orders, distributors" },
       { value: "solar", gain: "Load calculator, quotes, warranties" },
       { value: "furniture", gain: "Catalogue, custom orders, payments" },
     ],
@@ -36,7 +38,7 @@ export const TRADE_GROUPS: { label: string; trades: { value: Trade; gain: string
   {
     label: "Cars, cargo and travel",
     trades: [
-      { value: "car_dealers", gain: "Searchable stock, inspections" },
+      { value: "car_dealers", gain: "Searchable stock, service bookings" },
       { value: "logistics", gain: "Quotes, tracking, pickups" },
       { value: "travel", gain: "Trip requests, visas, payments" },
     ],
@@ -90,3 +92,28 @@ export const WORK: Record<Niche, { question: string; later: string }> = {
     later: "online orders or bookings, and a page that shows the ones for today",
   },
 };
+
+/** Where a sector works differently from the rest of its type. */
+const SECTOR_WORK: Partial<Record<Sector, { question: string; later: string }>> = {
+  quarry: {
+    question:
+      "When a contractor needs a price for a few loads, how do they reach you, and how many calls does it take?",
+    later: "a price request form by size and tonnage, an order list, and a page where buyers follow each delivery",
+  },
+  manufacturing: {
+    question: "When a distributor wants your product list, what do you send them?",
+    later: "a product catalogue, a bulk order form, and a page where distributors see their orders",
+  },
+  solar: {
+    question: "When someone asks what size of system they need, how do you work it out with them?",
+    later: "a load calculator, installation bookings, and a page that keeps each customer's warranty",
+  },
+  auto: {
+    question: "How do people find out what you have or book their car in now, and who answers them?",
+    later: "a stock page you update yourself, service bookings, and reminders for the next service",
+  },
+};
+
+export function workOf({ sector, niche }: Pick<Lead, "sector" | "niche">): { question: string; later: string } {
+  return (sector && SECTOR_WORK[sector]) ?? WORK[niche];
+}

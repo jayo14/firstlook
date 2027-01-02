@@ -1,16 +1,21 @@
 import type {
   Bucket,
+  CallStatus,
   Channel,
   Checks,
   Currency,
+  FollowUpTime,
+  Lead,
   LeadEvent,
   LeadStatus,
   Niche,
   Opportunity,
   PaymentStatus,
+  Sector,
   Trade,
   TradeChoice,
   CallOutcome,
+  WebsiteStatus,
 } from "@/lib/types";
 
 export const STATUS_LABELS: Record<LeadStatus, string> = {
@@ -40,20 +45,64 @@ export const NICHE_LABELS: Record<Niche, string> = {
   travel: "Travel and car hire",
 };
 
+export const SECTOR_LABELS: Record<Sector, string> = {
+  construction: "Construction",
+  quarry: "Quarry and mining",
+  law_firm: "Law firm",
+  real_estate: "Real estate",
+  logistics: "Logistics and haulage",
+  clinic: "Clinic and dental",
+  private_school: "Private school",
+  event_centre: "Event centre",
+  hotel_shortlet: "Hotel and short-let",
+  auto: "Auto dealer and workshop",
+  solar: "Solar and energy",
+  manufacturing: "Manufacturing",
+};
+
+export function kindLabel({ sector, niche }: Pick<Lead, "sector" | "niche">): string {
+  return sector ? SECTOR_LABELS[sector] : NICHE_LABELS[niche];
+}
+
+export const WEBSITE_STATUS_LABELS: Record<WebsiteStatus, string> = {
+  none: "No website",
+  dead: "Dead website",
+  parked: "Parked website",
+  unsure: "Website not checked",
+  live: "Live website",
+};
+
+export const CALL_STATUS_LABELS: Record<CallStatus, string> = {
+  not_called: "Not called",
+  no_answer: "No answer",
+  call_back: "Asked to call back",
+  interested: "Interested",
+  not_interested: "Not interested",
+};
+
+export const FOLLOW_UP_LABELS: Record<FollowUpTime, string> = {
+  due: "Due now",
+  week: "In the next 7 days",
+  later: "After 7 days",
+  none: "None planned",
+};
+
 export const TRADE_LABELS: Record<Trade, string> = {
-  clinics: "Hospitals and clinics",
+  clinics: "Clinics, dental and hospitals",
   schools: "Private schools",
   training: "Training institutes",
   hotels: "Hotels and short-lets",
   event_centres: "Event centres",
   real_estate: "Real estate",
-  construction: "Builders and architects",
-  solar: "Solar, security and cooling",
+  construction: "Construction and architects",
+  quarries: "Quarries and aggregates",
+  manufacturing: "Manufacturing",
+  solar: "Solar, energy and cooling",
   furniture: "Furniture and interiors",
   law_firms: "Law firms",
   consultants: "Accountants and consultants",
-  car_dealers: "Car dealers",
-  logistics: "Logistics and cargo",
+  car_dealers: "Car dealers and workshops",
+  logistics: "Logistics and haulage",
   travel: "Travel and car hire",
 };
 

@@ -11,6 +11,8 @@ const OTHER_NAMES: Record<string, ImportColumn> = {
   company: "business_name",
   type: "niche",
   category: "niche",
+  sector: "niche",
+  website_state: "website_status",
   location: "area",
   phone_number: "phone",
   whatsapp: "phone",

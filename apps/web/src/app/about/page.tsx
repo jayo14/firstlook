@@ -16,9 +16,7 @@ export default function AboutPage() {
     >
       <h2>What does it do?</h2>
       <ul>
-        <li>
-          Lists fourteen kinds of local business in an area, and shows which ones have no website or a broken one.
-        </li>
+        <li>Lists sixteen kinds of local business in an area, and shows which ones have no website or a broken one.</li>
         <li>Looks for a website the listing missed before a business becomes a lead.</li>
         <li>Prepares a call script, a first message, follow-ups and a preview page for each lead.</li>
         <li>Reminds you who to call next, and makes a payment request as a PDF.</li>
