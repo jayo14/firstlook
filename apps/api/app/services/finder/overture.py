@@ -20,6 +20,7 @@ from app.services.phone import read_phone
 logger = logging.getLogger(__name__)
 
 _CATALOG = "https://stac.overturemaps.org"
+_BUCKET = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com"
 _MIN_CONFIDENCE = 0.4
 _EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
 # A page on one of these is not the business's own website.
@@ -74,8 +75,12 @@ def _data_files(area: Area) -> list[str]:
     """Pick the few files of the newest release that cover this area."""
     with httpx.Client(timeout=20, transport=httpx.HTTPTransport(retries=3)) as client:
         release = client.get(f"{_CATALOG}/catalog.json").raise_for_status().json()["latest"]
-        base = f"{_CATALOG}/{release}/places/place"
-        collection = client.get(f"{base}/collection.json").raise_for_status().json()
+        index = client.get(f"{_CATALOG}/{release}/places/place/collection.json")
+        if index.status_code in {404, 410}:
+            # Seen on 2027-01-02 for every release. The data was still there, only its index was gone.
+            logger.warning("The place index of release %s is gone. Reading all of its files.", release)
+            return _all_files(client, release)
+        collection = index.raise_for_status().json()
         # The first box covers the whole collection. The rest follow the order of the items.
         boxes = collection["extent"]["spatial"]["bbox"][1:]
         items = [link["href"] for link in collection["links"] if link["rel"] == "item"]
@@ -86,6 +91,22 @@ def _data_files(area: Area) -> list[str]:
             files.append(client.get(href).raise_for_status().json()["assets"]["aws"]["href"])
     if not all(url.startswith("https://overturemaps-us-west-2.s3.") and "'" not in url for url in files):
         raise ValueError("The dataset catalogue points somewhere unexpected")
+    return files
+
+
+def _all_files(client: httpx.Client, release: str) -> list[str]:
+    """Every place file of a release. Slower, because the area has to be looked up in each of them."""
+    if not re.fullmatch(r"[\d.-]+", release):
+        raise ValueError("The dataset catalogue names an unexpected release")
+    prefix = f"release/{release}/theme=places/type=place/"
+    listing = client.get(f"{_BUCKET}/", params={"list-type": "2", "prefix": prefix}).raise_for_status().text
+    files = [
+        f"{_BUCKET}/{key.replace('=', '%3D')}"
+        for key in re.findall(r"<Key>([\w=./-]+\.parquet)</Key>", listing)
+        if key.startswith(prefix)
+    ]
+    if not files:
+        raise ValueError("The dataset has no files for this release")
     return files
 
 

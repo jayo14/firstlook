@@ -615,3 +615,18 @@ def test_only_kinds_that_can_pay() -> None:
     school = read(basic="school", primary="private_school", name="Greenfield Academy")
     assert school is not None and school.trades == ["schools"]
     assert all(trade.search and trade.categories for trade in trades.TRADES.values())
+
+
+def test_places_are_still_read_when_the_index_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = "release/2026-12-16.0/theme=places/type=place/part-1.zstd.parquet"
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/catalog.json":
+            return httpx.Response(200, json={"latest": "2026-12-16.0"})
+        if request.url.host == "stac.overturemaps.org":
+            return httpx.Response(410)
+        return httpx.Response(200, text=f"<Contents><Key>{key}</Key></Contents><Key>other/x.parquet</Key>")
+
+    monkeypatch.setattr(overture.httpx, "HTTPTransport", lambda **_: httpx.MockTransport(answer))
+    area = Area(west=3.4, south=6.5, east=3.6, north=6.7, country="NG")
+    assert overture._data_files(area) == [f"{overture._BUCKET}/{key.replace('=', '%3D')}"]
