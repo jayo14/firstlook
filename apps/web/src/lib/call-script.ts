@@ -1,4 +1,4 @@
-import { WORK } from "@/lib/kinds";
+import { workOf } from "@/lib/kinds";
 import { formatMoney } from "@/lib/labels";
 import type { Lead, Opportunity, Profile } from "@/lib/types";
 
@@ -22,20 +22,56 @@ const PROBLEMS: Record<Opportunity, { problem: string; question: string; cost: s
   },
 };
 
+const BY_WEBSITE = {
+  parked: {
+    problem: "your web address only shows a placeholder page",
+    question: "Did you know about it?",
+    cost: PROBLEMS.broken_website.cost,
+  },
+  unsure: {
+    problem: "I wanted to see more of your work",
+    question: "Do you have a website I can look at?",
+    cost: PROBLEMS.no_website.cost,
+  },
+  live: {
+    problem: "I opened your website",
+    question: "Is it bringing you new customers?",
+    cost: "How many people do you think visit it in a month, and leave without calling you?",
+  },
+};
+
+/** What was seen decides the words. What nobody has checked is asked about, and never stated. */
+function problemOf({ opportunity, website_status: status }: Pick<Lead, "opportunity" | "website_status">) {
+  if (opportunity === "broken_website" && status === "parked") return BY_WEBSITE.parked;
+  if (opportunity === "no_website" && (status === "unsure" || status === "live")) return BY_WEBSITE[status];
+  return PROBLEMS[opportunity];
+}
+
 /** What to say on a first call. It starts with their problem, and the offer comes only after they have talked. */
 export function callScript(
   lead: Pick<
     Lead,
-    "business_name" | "area" | "niche" | "opportunity" | "rating" | "reviews" | "deal_value" | "currency"
+    | "business_name"
+    | "area"
+    | "niche"
+    | "sector"
+    | "opportunity"
+    | "website_status"
+    | "rating"
+    | "reviews"
+    | "deal_value"
+    | "currency"
   >,
   profile: Pick<Profile, "display_name" | "brand_name" | "profile_kind">,
   hasPreview: boolean,
 ): CallPart[] {
-  const { problem, question, cost } = PROBLEMS[lead.opportunity];
-  const work = WORK[lead.niche];
+  const { problem, question, cost } = problemOf(lead);
+  const work = workOf(lead);
+  // "But" belongs before bad news only.
+  const joint = lead.website_status === "live" && lead.opportunity === "no_website" ? "and" : "but";
   const isPraised = lead.opportunity !== "few_reviews" && (lead.rating ?? 0) >= 4 && (lead.reviews ?? 0) >= 20;
   const found = isPraised
-    ? `I saw ${lead.business_name} on Google. ${lead.reviews?.toLocaleString("en-GB")} people have reviewed it, and the rating is ${lead.rating}, but ${problem}.`
+    ? `I saw ${lead.business_name} on Google. ${lead.reviews?.toLocaleString("en-GB")} people have reviewed it, and the rating is ${lead.rating}, ${joint} ${problem}.`
     : `I came across ${lead.business_name} while looking at businesses in ${lead.area}, and ${problem}.`;
   const brand = profile.profile_kind === "agency" && profile.brand_name ? ` from ${profile.brand_name}` : "";
   const price = lead.deal_value

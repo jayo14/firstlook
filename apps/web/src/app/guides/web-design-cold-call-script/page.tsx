@@ -16,6 +16,8 @@ const PARTS = callScript(
     business_name: "[business name]",
     area: "[area]",
     niche: "school",
+    sector: "private_school",
+    website_status: "none",
     opportunity: "no_website",
     rating: null,
     reviews: null,
