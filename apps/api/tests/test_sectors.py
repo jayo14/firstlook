@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from httpx import AsyncClient
 
@@ -98,3 +100,38 @@ async def test_new_details_make_the_website_unsure_again(ada: AsyncClient) -> No
     assert (await ada.patch(path, json={"business_name": "New Hall"})).json()["website_status"] == "unsure"
     ticked = (await ada.patch(path, json={"verification_checks": {"no_site": True}})).json()
     assert ticked["website_status"] == "none" and ticked["opportunity"] == "no_website"
+
+
+async def test_leads_are_filtered_for_a_call_session(ada: AsyncClient) -> None:
+    async def add(name: str, number: int, **changes: object) -> str:
+        return str((await add_lead(ada, business_name=name, phone=f"080300001{number}", **changes))["id"])
+
+    async def names(**params: str) -> set[str]:
+        response = await ada.get("/leads", params=params)
+        assert response.status_code == 200, response.text
+        return {item["business_name"] for item in response.json()["items"]}
+
+    await add("New", 10, sector="quarry", website_status="none")
+    missed = await add("Missed", 11, sector="quarry", website_status="dead")
+    refused = await add("Refused", 12, sector="law_firm", website_status="parked")
+    booked = await add("Booked", 13, sector="law_firm", website_status="live")
+    await ada.post(f"/leads/{missed}/calls", json={"outcome": "no_answer"})
+    await ada.post(f"/leads/{refused}/calls", json={"outcome": "not_interested"})
+    later = (datetime.now(UTC) + timedelta(days=20)).isoformat()
+    await ada.post(f"/leads/{booked}/calls", json={"outcome": "call_back", "call_at": later})
+
+    assert await names(sector="quarry") == {"New", "Missed"}
+    assert await names(website_status="dead") == {"Missed"}
+    assert await names(sector="law_firm", website_status="live") == {"Booked"}
+    assert await names(call_status="not_called") == {"New"}
+    assert await names(call_status="no_answer") == {"Missed"}
+    # A no archives the lead, and this is the one way to ask for those.
+    assert await names(call_status="not_interested") == {"Refused"}
+    assert await names(follow_up="week") == {"Missed"}
+    assert await names(follow_up="later") == {"Booked"}
+    assert await names(follow_up="none") == {"New"}
+    past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    await ada.put(f"/leads/{missed}/follow-up", json={"at": past})
+    assert await names(follow_up="due") == {"Missed"}
+    for wrong in ({"sector": "x"}, {"website_status": "x"}, {"call_status": "x"}, {"follow_up": "x"}):
+        assert (await ada.get("/leads", params=wrong)).status_code == 422

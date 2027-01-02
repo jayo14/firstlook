@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import delete, func, select
 
 from app.core.errors import AppError
@@ -14,8 +14,6 @@ from app.models import (
     Lead,
     LeadEvent,
     LeadStatus,
-    Niche,
-    Opportunity,
     Photo,
     Pitch,
     PitchKind,
@@ -40,6 +38,7 @@ from app.services import leads as service
 from app.services.events import advance, log, schedule_after_message, schedule_after_missed_call
 from app.services.finder.verify import verify_lead
 from app.services.jobs import enqueue
+from app.services.lead_filters import LeadFilters
 from app.services.next_step import most_urgent_first, next_step
 from app.services.pitch import missing_checks, write_message
 from app.services.previews import preview_url
@@ -48,30 +47,18 @@ from app.worker.tasks import delete_photo_files
 router = APIRouter(prefix="/leads", tags=["leads"])
 
 
+Filters = Annotated[LeadFilters, Depends()]
+
+
 @router.get("")
 async def list_leads(
     user: CurrentUser,
     db: Db,
-    q: Annotated[str, Query(max_length=80)] = "",
-    status: LeadStatus | None = None,
-    niche: Niche | None = None,
-    opportunity: Opportunity | None = None,
-    area: Annotated[str, Query(max_length=60)] = "",
+    chosen: Filters,
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=300)] = 25,
 ) -> LeadPage:
-    filters = [Lead.user_id == user.id]
-    # Archived leads stay out of the way until they are asked for.
-    filters.append(Lead.status == status if status else Lead.status != LeadStatus.ARCHIVED)
-    if q.strip():
-        filters.append(Lead.business_name.icontains(q.strip(), autoescape=True))
-    if niche:
-        filters.append(Lead.niche == niche)
-    if opportunity:
-        filters.append(Lead.opportunity == opportunity)
-    if area:
-        filters.append(Lead.area == area)
-
+    filters = chosen.conditions(user)
     total = await db.scalar(select(func.count()).select_from(Lead).where(*filters)) or 0
     rows = await db.execute(
         select(Lead, next_step())
