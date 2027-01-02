@@ -11,7 +11,7 @@ Updated 2027-01-02. The upgraded FirstLook build is finished and committed. The 
 - **Website status** is none, dead, parked, unsure or live (`services/websites.py`). The website check sets it, and a person can set it too. Openers and the call script never say that there is no website when nobody has checked.
 - **Leads page:** filters for sector, website, last call and next follow-up, and "Export call list", which writes a CSV file of every match with a phone number, up to 2,000.
 - **Migration `0011`** fills in the sector, website status and last call of saved leads, and makes every area load again. Deploy the API before the web app, which needs the new fields.
-- **Area loading was broken for everyone.** On 2027-01-02 Overture's index answered 410 for every release, while the data itself was still there. Without the index, the finder now reads all 16 files. That took over two minutes here, and the limit is 280 seconds.
+- **Area loading was broken for everyone.** On 2027-01-02 Overture's index answered 410 for every release, while the data itself was still there. Without the index, the finder now reads all 16 files. Here it took from under 30 seconds to over two minutes, and the limit is 280 seconds. It has not run on Pxxl yet.
 
 **Before that, 2027-01-01: search engines and AI tools can read the public site.** `web/src/lib/site.ts` lists every public page, and the sitemap, `robots.txt`, `llms.txt`, metadata and structured data read it. New pages: three guides, About and Privacy. The Lagos guide uses our own count from Overture Maps. Invented ratings were removed from the landing page: **no rating may be shown anywhere unless it was read from Google.** `firstlook.app` shows a parked page and may not be ours, so it is not used. The real address is `https://firstlook.codegallantx.tech`, which `SITE_URL` on Vercel and `WEB_ORIGIN` on Pxxl must both be. The contact address is in `site.ts`. The terms page (`/terms`) was written without a lawyer. It names no legal owner yet, and it says Nigerian law applies.
 
@@ -55,10 +55,10 @@ Not built yet: finding new businesses on a schedule, so a fresh list waits every
 
 | Check | Result |
 | --- | --- |
-| API tests, plain and superuser login | 298 passed on each |
+| API tests, plain login, 2027-01-02 | 381 passed. CI also runs the superuser login |
 | API ruff, mypy, dependency audit | clean |
 | Web types, eslint, format, build, audit | clean |
-| Browser tests | 8 passed with `--workers=2`. With more at once, clicks timed out on this machine |
+| Browser tests, 2027-01-02 | All 10 passed with `--workers=1`, in separate runs. More at once times out on this machine |
 | Made-up keys against the six real providers | all refused, nothing saved |
 
 ## Not proven yet
