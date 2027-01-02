@@ -1,10 +1,19 @@
 # Continue here
 
-Updated 2027-01-01. The upgraded FirstLook build is finished and committed. The roadmap and decisions are in `docs/plan.md`.
+Updated 2027-01-02. The upgraded FirstLook build is finished and committed. The roadmap and decisions are in `docs/plan.md`.
 
 ## State
 
-**Newest change, 2027-01-01: search engines and AI tools can read the public site.** `web/src/lib/site.ts` lists every public page, and the sitemap, `robots.txt`, `llms.txt`, metadata and structured data read it. New pages: three guides, About and Privacy. The Lagos guide uses our own count from Overture Maps. Invented ratings were removed from the landing page: **no rating may be shown anywhere unless it was read from Google.** `firstlook.app` shows a parked page and may not be ours, so it is not used. The real address is `https://firstlook.codegallantx.tech`, which `SITE_URL` on Vercel and `WEB_ORIGIN` on Pxxl must both be. The contact address is in `site.ts`. The terms page (`/terms`) was written without a lawyer. It names no legal owner yet, and it says Nigerian law applies.
+**Newest change, 2027-01-02, on the branch `sector-leads`: twelve sectors for cold calls.**
+
+- **Sector** is a field on a lead (`services/sectors.py`). It sets the lead's type, the first words of its preview and its page layout (`web/src/lib/sectors.ts`, `components/preview/sector-page.tsx`). Leads outside the sectors keep the general templates.
+- **Nothing is invented.** A new page lists the usual services of the sector, each marked as an example. They disappear when the site is handed over. Testimonials need the words, who said them and where they were read.
+- **Website status** is none, dead, parked, unsure or live (`services/websites.py`). The website check sets it, and a person can set it too. Openers and the call script never say that there is no website when nobody has checked.
+- **Leads page:** filters for sector, website, last call and next follow-up, and "Export call list", which writes a CSV file of every match with a phone number, up to 2,000.
+- **Migration `0011`** fills in the sector, website status and last call of saved leads, and makes every area load again. Deploy the API before the web app, which needs the new fields.
+- **Area loading was broken for everyone.** On 2027-01-02 Overture's index answered 410 for every release, while the data itself was still there. Without the index, the finder now reads all 16 files. That took over two minutes here, and the limit is 280 seconds.
+
+**Before that, 2027-01-01: search engines and AI tools can read the public site.** `web/src/lib/site.ts` lists every public page, and the sitemap, `robots.txt`, `llms.txt`, metadata and structured data read it. New pages: three guides, About and Privacy. The Lagos guide uses our own count from Overture Maps. Invented ratings were removed from the landing page: **no rating may be shown anywhere unless it was read from Google.** `firstlook.app` shows a parked page and may not be ours, so it is not used. The real address is `https://firstlook.codegallantx.tech`, which `SITE_URL` on Vercel and `WEB_ORIGIN` on Pxxl must both be. The contact address is in `site.ts`. The terms page (`/terms`) was written without a lawyer. It names no legal owner yet, and it says Nigerian law applies.
 
 **Before that: every lead has a next step, and the landing page was redesigned.** `api/app/services/next_step.py` works out one step for each lead and sorts the list by urgency, and the Leads page shows it as a button. The landing page now leads with the call: a photo with the real script over it, a colour for each step, the five groups of businesses, and three previews. Photos are listed in `web/src/assets/photos/CREDITS.md`.
 
@@ -20,7 +29,7 @@ From the ReviewGap and webdesign.so notes the user pasted, not built: an opportu
 
 **The landing page text matches the product again** (2027-01-01): five steps, the website search, and where keys are kept.
 
-**Searching every kind of business at once** is possible with "All kinds" in the Find leads list. There are 14 kinds, set in `apps/api/app/services/finder/trades.py`. Adding one also needs a new read of each area.
+**Searching every kind of business at once** is possible with "All kinds" in the Find leads list. There are 16 kinds, set in `apps/api/app/services/finder/trades.py`. Adding one also needs a new read of each area.
 
 **The user tests on the live app.** Pxxl deploys `main` from GitHub, last seen at `a27d0c4`. The local app was stopped and its database `firstlook_next` was deleted on 2027-01-01, at the user's request. Databases for the automated tests are still there.
 

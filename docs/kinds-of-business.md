@@ -34,6 +34,22 @@ social page. "Lists no website" is what the open data says before FirstLook look
 Prices are what two Nigerian guides quote for that kind of website: [iSabi][1] and [Realweyinmi][2]. Both sell
 websites, so treat them as asking prices. A dash means neither names that kind.
 
+## Sectors
+
+Added on 2027-01-02. A sector is narrower than a lead's type, and decides it. The twelve are in
+`apps/api/app/services/sectors.py`, with the first words of their pages. The layout of each page is in
+`apps/web/src/lib/sectors.ts`. All of them can be searched, added by hand, or named in the `niche` column of a CSV file.
+
+Two kinds were added to the search for them, and two were widened. Counted around Lagos and Abeokuta (longitude 3.0 to
+3.95, latitude 6.38 to 7.25) in release 2026-12-16.0, before removing places without contact details:
+
+| Kind | Found | Note |
+| --- | --- | --- |
+| Quarries and aggregates | about 15 | Open data hardly lists them. Add them by hand or from a CSV file |
+| Manufacturing | over 600 | Some are traders that list themselves as manufacturers |
+| Car workshops | about 280 | Now part of car dealers |
+| Energy companies | about 350 | Now part of solar. Some sell fuel |
+
 ## Left out
 
 The prices are from the guides. The rest of this table is judgement, not measured.
