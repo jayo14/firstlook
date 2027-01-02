@@ -50,6 +50,7 @@ export default async function PublicPreviewPage({ params }: PageProps<"/p/[slug]
         <ConceptView
           {...page}
           opportunity={preview.opportunity}
+          websiteStatus={preview.website_status}
           maker={preview.maker}
           audit={preview.content.audit}
           showBefore={preview.content.show_before}

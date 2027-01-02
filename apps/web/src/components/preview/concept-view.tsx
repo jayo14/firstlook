@@ -7,7 +7,7 @@ import { useState } from "react";
 import { PreviewPage, type PreviewPageProps } from "@/components/preview/preview-page";
 import { LogoMark } from "@/components/site/logo";
 import { logoUrl } from "@/lib/api";
-import type { Audit, Maker, Opportunity } from "@/lib/types";
+import type { Audit, Maker, Opportunity, WebsiteStatus } from "@/lib/types";
 
 /**
  * A concept as the business sees it: the page itself, a switch to what their
@@ -15,12 +15,14 @@ import type { Audit, Maker, Opportunity } from "@/lib/types";
  */
 export function ConceptView({
   opportunity,
+  websiteStatus,
   maker,
   audit,
   showBefore,
   ...page
 }: Omit<PreviewPageProps, "isConcept"> & {
   opportunity: Opportunity;
+  websiteStatus: WebsiteStatus;
   maker: Maker;
   audit: Audit | null;
   showBefore: boolean;
@@ -30,7 +32,8 @@ export function ConceptView({
   return (
     <div className="@container bg-white text-[#24211f]">
       <p className="flex items-center justify-center gap-2 bg-[#24211f] px-4 py-2 text-center text-xs font-medium text-white/90">
-        <LogoMark className="size-4" /> Concept preview by {maker.name}
+        <LogoMark className="size-4 shrink-0" />
+        <span>Concept preview by {maker.name}. Not the official website.</span>
       </p>
       {showBefore && (
         <div className="sticky top-0 z-10 bg-white/90 px-4 py-2.5 backdrop-blur-md">
@@ -53,9 +56,9 @@ export function ConceptView({
         </div>
       )}
       {isBefore ? (
-        <Today name={page.businessName} area={page.area} opportunity={opportunity} audit={audit} />
+        <Today name={page.businessName} area={page.area} today={todayOf(opportunity, websiteStatus)} audit={audit} />
       ) : (
-        <PreviewPage {...page} isConcept={false} />
+        <PreviewPage {...page} isConcept={false} showSamples />
       )}
       {audit && <ReviewComparison audit={audit} />}
       <MakerFooter maker={maker} />
@@ -63,11 +66,26 @@ export function ConceptView({
   );
 }
 
-const TODAY: Record<Opportunity, { site: string; line: string }> = {
+type TodayText = { site: string; line: string; isAboutReviews?: boolean };
+
+const TODAY: Record<Opportunity, TodayText> = {
   no_website: { site: "No website", line: "People who search for you have no page to open." },
   broken_website: { site: "Website does not load", line: "People who open your link see an error." },
-  few_reviews: { site: "Fewer reviews than nearby", line: "People compare you with the places next to you." },
+  few_reviews: {
+    site: "Fewer reviews than nearby",
+    line: "People compare you with the places next to you.",
+    isAboutReviews: true,
+  },
 };
+
+/** What visitors really see when the address opens, but not as a working website. */
+function todayOf(opportunity: Opportunity, status: WebsiteStatus): TodayText {
+  if (opportunity === "broken_website" && status === "parked")
+    return { site: "Placeholder page", line: "People who open your link find an empty page." };
+  if (opportunity === "broken_website" && status === "live")
+    return { site: "Website is not secure", line: "People who open your link see a security warning." };
+  return TODAY[opportunity];
+}
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -78,19 +96,9 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-function Today({
-  name,
-  area,
-  opportunity,
-  audit,
-}: {
-  name: string;
-  area: string;
-  opportunity: Opportunity;
-  audit: Audit | null;
-}) {
-  const { site, line } = TODAY[opportunity];
-  const Icon = opportunity === "few_reviews" ? StarIcon : GlobeIcon;
+function Today({ name, area, today, audit }: { name: string; area: string; today: TodayText; audit: Audit | null }) {
+  const { site, line, isAboutReviews } = today;
+  const Icon = isAboutReviews ? StarIcon : GlobeIcon;
   return (
     <div className="mx-auto flex min-h-[26rem] max-w-xl flex-col justify-center gap-7 px-5 py-12">
       <h2 className="text-3xl leading-tight font-medium tracking-[-0.035em] text-balance">{line}</h2>

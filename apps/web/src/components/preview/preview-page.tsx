@@ -4,37 +4,19 @@ import "@fontsource-variable/newsreader";
 import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
 
-import type { Accent, Niche, PreviewContent } from "@/lib/types";
+import { ACCENT_COLORS, contactFor, Photo, type PreviewPageProps } from "@/components/preview/parts";
+import { SectorPage } from "@/components/preview/sector-page";
+import type { Niche } from "@/lib/types";
+
+export type { PreviewPageProps, PreviewPhoto } from "@/components/preview/parts";
 
 /**
  * The page a business opens from WhatsApp. It is shared by the public route,
  * the editor and the landing page, so all three always show the same thing.
  * Empty details are left out. Nothing here is written for the business.
  * Layout follows the width of its container, so it also works in a phone frame.
+ * A page with a sector has its own layout, in `sector-page.tsx`.
  */
-
-export type PreviewPhoto = { src: string; srcSet?: string; width: number; height: number };
-
-export type PreviewPageProps = {
-  template: Niche;
-  businessName: string;
-  area: string;
-  phone: string | null;
-  email?: string | null;
-  instagram?: string | null;
-  isConcept: boolean;
-  content: Omit<PreviewContent, "photo_ids" | "unreviewed" | "audit" | "show_before">;
-  photos: PreviewPhoto[];
-  /** Set when the page is shown inside another one, which already has its own main heading. */
-  embedded?: boolean;
-};
-
-const ACCENT_COLORS: Record<Accent, { solid: string; soft: string }> = {
-  rust: { solid: "#8c3b1c", soft: "#f1e8e2" },
-  forest: { solid: "#2c4a3b", soft: "#e6ece7" },
-  ink: { solid: "#26282d", soft: "#ebebea" },
-  plum: { solid: "#5a2a3e", soft: "#f0e7ea" },
-};
 
 const TEMPLATES: Record<Niche, { action: string; features: string; items: string; about: string; heading: string }> = {
   event_centre: {
@@ -116,46 +98,6 @@ const TEMPLATES: Record<Niche, { action: string; features: string; items: string
   },
 };
 
-type Contact = { href: string; label: string; short: string };
-
-/** The best way to reach this business, or null when none is known yet. */
-function contactFor({
-  phone,
-  email,
-  instagram,
-}: Pick<PreviewPageProps, "phone" | "email" | "instagram">): Contact | null {
-  if (phone) return { href: `https://wa.me/${phone}`, label: "on WhatsApp", short: "WhatsApp" };
-  if (email) return { href: `mailto:${email}`, label: "by email", short: "Email us" };
-  if (instagram) return { href: `https://www.instagram.com/${instagram}/`, label: "on Instagram", short: "Instagram" };
-  return null;
-}
-
-function Photo({
-  photo,
-  alt,
-  className,
-  sizes,
-}: {
-  photo: PreviewPhoto;
-  alt: string;
-  className?: string;
-  sizes: string;
-}) {
-  return (
-    // The API already serves these resized, so the image optimiser would only repeat the work.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={photo.src}
-      srcSet={photo.srcSet}
-      sizes={sizes}
-      width={photo.width}
-      height={photo.height}
-      alt={alt}
-      className={cn("h-full w-full object-cover", className)}
-    />
-  );
-}
-
 function Section({
   title,
   heading,
@@ -175,14 +117,27 @@ function Section({
   );
 }
 
-export function PreviewPage({
+export function PreviewPage(props: PreviewPageProps) {
+  const { sector } = props.content;
+  return (
+    <>
+      {props.isConcept && (
+        <p className="bg-[#24211f] px-4 py-2 text-center text-xs font-medium text-white/90">
+          Concept preview by FirstLook
+        </p>
+      )}
+      {sector ? <SectorPage {...props} sector={sector} /> : <GeneralPage {...props} />}
+    </>
+  );
+}
+
+function GeneralPage({
   template,
   businessName,
   area,
   phone,
   email,
   instagram,
-  isConcept,
   content,
   photos,
   embedded = false,
@@ -193,19 +148,13 @@ export function PreviewPage({
   const ItemTitle = embedded ? "p" : "h3";
   const Main = embedded ? "div" : "main";
   const accent = ACCENT_COLORS[content.accent];
-  const contact = contactFor({ phone, email, instagram });
+  const contact = contactFor({ phone, email, instagram, message: content.whatsapp_message });
   const [cover, ...gallery] = photos;
   const highlights = content.capacity ? [`Seats ${content.capacity}`, ...content.features] : content.features;
   const style = { "--solid": accent.solid, "--soft": accent.soft } as CSSProperties;
 
   return (
     <div className="@container bg-white text-[#24211f]" style={style}>
-      {isConcept && (
-        <p className="bg-[#24211f] px-4 py-2 text-center text-xs font-medium text-white/90">
-          Concept preview by FirstLook
-        </p>
-      )}
-
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 @3xl:px-10">
         <p className={cn("text-lg leading-tight", heading)}>{businessName}</p>
         {contact && (
@@ -228,7 +177,12 @@ export function PreviewPage({
                 template === "event_centre" && "rounded-t-[50cqw] @3xl:rounded-t-[1.75rem]",
               )}
             >
-              <Photo photo={cover} alt={`${businessName} in ${area}`} sizes="(min-width: 1024px) 960px, 100vw" />
+              <Photo
+                photo={cover}
+                alt={`${businessName} in ${area}`}
+                sizes="(min-width: 1024px) 960px, 100vw"
+                isFirst
+              />
             </div>
           )}
           <div
