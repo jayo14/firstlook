@@ -6,9 +6,10 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, StringConstraints, ValidationError
 
-from app.models import Lead
+from app.models import Lead, Sector
 from app.schemas import RewriteRequest
 from app.services.ai.run import Task, UnusableReply, read_json
+from app.services.sectors import SECTORS
 
 NICHES = {
     "event_centre": "Event centre",
@@ -41,6 +42,10 @@ CLAIMS = re.compile(
 )
 
 
+def kind_name(lead: Lead) -> str:
+    return SECTORS[Sector(lead.sector)].label if lead.sector else NICHES[lead.niche]
+
+
 class Copy(BaseModel):
     headline: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=90)]
     subheadline: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
@@ -50,7 +55,7 @@ class Copy(BaseModel):
 def collect_facts(lead: Lead, typed: RewriteRequest) -> dict[str, Any]:
     facts = {
         "business_name": lead.business_name,
-        "type": NICHES[lead.niche],
+        "type": kind_name(lead),
         "area": lead.area,
         "features": [feature for feature in typed.features if feature],
         "capacity": typed.capacity,

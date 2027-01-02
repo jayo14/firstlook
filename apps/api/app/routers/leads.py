@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import delete, func, select
 
 from app.core.errors import AppError
@@ -35,6 +35,7 @@ from app.schemas import (
     PreviewContent,
 )
 from app.services import leads as service
+from app.services.call_list import write_call_list
 from app.services.events import advance, log, schedule_after_message, schedule_after_missed_call
 from app.services.finder.verify import verify_lead
 from app.services.jobs import enqueue
@@ -75,6 +76,20 @@ async def list_leads(
         page_size=page_size,
         areas=list(areas),
         status_counts=await service.count_by_status(db, user.id),
+    )
+
+
+@router.get("/export")
+async def export_call_list(user: CurrentUser, db: Db, chosen: Filters) -> Response:
+    """The same leads as the list, as a file for a call session."""
+    await enforce_limit("export", str(user.id), limit=60, window_seconds=3600)
+    return Response(
+        await write_call_list(db, user, chosen.conditions(user)),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="firstlook-call-list.csv"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

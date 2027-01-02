@@ -36,3 +36,12 @@ def read_phone(raw: str, country: str) -> tuple[str, bool] | None:
         return None
     is_mobile = phonenumbers.number_type(number) in _MOBILE_TYPES
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164).removeprefix("+"), is_mobile
+
+
+def display_phone(digits: str, country: str) -> str:
+    """Write a stored number the way people dial it: local in their own country, else with its country code."""
+    number = phonenumbers.parse(f"+{digits}")
+    is_local = number.country_code == phonenumbers.country_code_for_region(country)
+    style = phonenumbers.PhoneNumberFormat.NATIONAL if is_local else phonenumbers.PhoneNumberFormat.INTERNATIONAL
+    # Without its plus sign, which a spreadsheet would read as the start of a formula.
+    return phonenumbers.format_number(number, style).removeprefix("+")

@@ -8,7 +8,7 @@ from pydantic import BaseModel, StringConstraints, ValidationError
 
 from app.models import Lead, Opportunity, User
 from app.services.ai.run import Task, UnusableReply, read_json
-from app.services.ai.writing import CLAIMS, NICHES
+from app.services.ai.writing import CLAIMS, kind_name
 from app.services.pitch import google_numbers, is_well_reviewed
 
 _PROBLEMS = {
@@ -46,7 +46,7 @@ def collect_script_facts(user: User, lead: Lead, has_preview: bool) -> dict[str,
         "freelancer": user.display_name,
         "brand": user.brand_name,
         "business_name": lead.business_name,
-        "type": NICHES[lead.niche],
+        "type": kind_name(lead),
         "area": lead.area,
         "problem": _PROBLEMS[Opportunity(lead.opportunity)],
         "on_google": f"{lead.rating} stars from {lead.reviews} reviews" if numbers or is_well_reviewed(lead) else "",

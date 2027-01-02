@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from app.models import Channel, Lead, Opportunity, PitchKind, ProfileKind, User
+from app.models import Channel, Lead, Opportunity, PitchKind, ProfileKind, User, WebsiteStatus
 from app.schemas import PREVIEW_LINK_TOKEN, Audit, Checks
 
 CHECK_LABELS = {
@@ -59,6 +59,21 @@ _OPENERS = {
         "Is that something you have noticed?",
     ),
 }
+# For a web address that opens, but has no real website on it.
+_PARKED = (
+    "I came across [Business name] while looking at businesses in [Area], but the web address only shows a "
+    "placeholder page.",
+    "Did you know about it?",
+)
+# For a call list. What was not checked is asked about, and never stated.
+_UNSURE = (
+    "I came across [Business name] while looking at businesses in [Area].",
+    "Do you have a website I can look at?",
+)
+_LIVE = (
+    "I came across [Business name] while looking at businesses in [Area], and I opened your website.",
+    "Is it bringing you new customers?",
+)
 # For a business that got the first message, but no preview yet.
 _FOLLOW_UPS_WITHOUT_PREVIEW = {
     1: "A few days ago I wrote to you about [Business name]. Did you get a chance to read it?\n\n"
@@ -133,10 +148,17 @@ def _signature(kind: ProfileKind) -> str:
     return "[Your name]\n[Your brand]" if kind is ProfileKind.AGENCY else "[Your name]"
 
 
+def _who(kind: ProfileKind) -> str:
+    return "This is [Your name] from [Your brand]." if kind is ProfileKind.AGENCY else "My name is [Your name]."
+
+
 def _opener(kind: ProfileKind, lead: Lead, audit: Audit | None) -> str:
     opportunity = Opportunity(lead.opportunity)
-    who = "This is [Your name] from [Your brand]." if kind is ProfileKind.AGENCY else "My name is [Your name]."
+    who = _who(kind)
     problem, question = _OPENERS[opportunity]
+    is_parked = opportunity is Opportunity.BROKEN_WEBSITE and lead.website_status == WebsiteStatus.PARKED
+    if is_parked:
+        problem, question = _PARKED
     numbers = google_numbers(lead)
     if audit is None and numbers and numbers.own.reviews < min(item.reviews for item in numbers.nearby):
         audit = numbers
@@ -145,6 +167,8 @@ def _opener(kind: ProfileKind, lead: Lead, audit: Audit | None) -> str:
         missing = (
             "I could not find a website for it"
             if opportunity is Opportunity.NO_WEBSITE
+            else "the web address only shows a placeholder page"
+            if is_parked
             else "the website did not open for me"
         )
         problem = (
@@ -154,6 +178,29 @@ def _opener(kind: ProfileKind, lead: Lead, audit: Audit | None) -> str:
     if opportunity is Opportunity.FEW_REVIEWS and audit:
         problem = f"I came across [Business name] on Google. {_review_gap(audit)}"
     return f"Good day. {who} {problem}\n\n{question}"
+
+
+def call_opener(user: User, lead: Lead, audit: Audit | None) -> str:
+    """The first words of a call. They say nothing about a website that nobody has checked."""
+    status, is_about_missing = WebsiteStatus(lead.website_status), lead.opportunity == Opportunity.NO_WEBSITE
+    if is_about_missing and status in {WebsiteStatus.UNSURE, WebsiteStatus.LIVE}:
+        problem, question = _LIVE if status is WebsiteStatus.LIVE else _UNSURE
+        profile = ProfileKind(user.profile_kind)
+        return _fill(f"Good day. {_who(profile)} {problem}\n\n{question}", user, lead)
+    return write_message(user, lead, PitchKind.OPENER, Channel.WHATSAPP, None, audit).body
+
+
+def _fill(template: str, user: User, lead: Lead, preview_url: str | None = None) -> str:
+    values = {
+        "Your name": user.display_name,
+        "Your brand": user.brand_name or user.display_name,
+        "Your number": f"+{user.whatsapp_number}" if user.whatsapp_number else "",
+        "Business name": lead.business_name,
+        "Area": lead.area,
+        "Preview link": preview_url or "",
+    }
+    # One pass, so a business name that looks like a token is not expanded again.
+    return _TOKEN.sub(lambda match: values[match[1]], template).strip()
 
 
 def write_message(
@@ -175,16 +222,7 @@ def write_message(
     else:
         template = user.pitch_template or default_first_message(profile, lead, channel, audit)
         subject = f"A website preview for {lead.business_name}"
-    values = {
-        "Your name": user.display_name,
-        "Your brand": user.brand_name or user.display_name,
-        "Your number": f"+{user.whatsapp_number}" if user.whatsapp_number else "",
-        "Business name": lead.business_name,
-        "Area": lead.area,
-        "Preview link": preview_url or "",
-    }
-    # One pass, so a business name that looks like a token is not expanded again.
-    return Message(subject=subject, body=_TOKEN.sub(lambda match: values[match[1]], template).strip())
+    return Message(subject=subject, body=_fill(template, user, lead, preview_url))
 
 
 def missing_checks(lead: Lead, kind: PitchKind) -> list[str]:
