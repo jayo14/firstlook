@@ -36,7 +36,7 @@ import {
 } from "@/lib/types";
 
 const SEARCH_DELAY_MS = 250;
-const FILTER = "rounded-full text-ellipsis sm:w-36";
+const FILTER = "rounded-full text-ellipsis sm:w-42";
 const VIEW_BUTTON = "data-[state=on]:bg-background h-9 rounded-full! px-4 text-[15px] data-[state=on]:shadow-sm";
 
 const CHOICES = [

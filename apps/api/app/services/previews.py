@@ -44,6 +44,7 @@ def _sector_content(lead: Lead, sector: Sector) -> PreviewContent:
     info, name, area = SECTORS[sector], lead.business_name, lead.area
     return PreviewContent(
         sector=sector,
+        accent=info.accent,
         headline=info.headline.format(area=area)[:90],
         subheadline=info.line,
         about=f"{name} is {info.noun} in {area}. Send a message and say what you need.",

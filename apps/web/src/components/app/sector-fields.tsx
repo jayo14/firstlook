@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { PlusIcon, XIcon } from "lucide-react";
 
 import { Group, type EditorProps } from "@/components/app/editor-fields";
@@ -48,7 +49,7 @@ function Rows<Row extends object>({
             return (
               <li key={index} className="flex flex-col gap-2.5 rounded-3xl bg-card p-4">
                 <div className="flex gap-2">
-                  <div className="grid flex-1 gap-2.5 sm:grid-cols-2">
+                  <div className={cn("grid flex-1 gap-2.5", columns.length > 1 && "sm:grid-cols-2")}>
                     {columns.map(({ key, label, placeholder, maxLength, isLong }) => {
                       const shared = {
                         "aria-label": `${label} of ${one} ${index + 1}`,

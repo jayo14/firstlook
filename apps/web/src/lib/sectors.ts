@@ -118,7 +118,7 @@ export const SECTOR_PAGES: Record<Sector, SectorPage> = {
     booking: "Book a visit",
     order: ["services", "team", "features", "certifications", "gallery", "items", "about", "coverage", "testimonials"],
     titles: {
-      services: "What we treat",
+      services: "What we offer",
       items: "Packages",
       certifications: "Registrations",
       team: "Who you will see",
@@ -220,7 +220,7 @@ export const SECTOR_PAGES: Record<Sector, SectorPage> = {
     booking: "Book a factory visit",
     order: ["services", "items", "gallery", "certifications", "features", "coverage", "team", "testimonials", "about"],
     titles: {
-      services: "What we make",
+      services: "What you can order",
       items: "Products",
       certifications: "Standards and approvals",
       team: "Who to talk to",

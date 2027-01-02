@@ -239,7 +239,14 @@ export function SectorPage({
   const picture = (className: string) =>
     cover && (
       <div className={cn("overflow-hidden", className)}>
-        <Photo photo={cover} alt={`${businessName} in ${area}`} sizes="(min-width: 1024px) 1024px, 100vw" isFirst />
+        <Photo
+          photo={cover}
+          alt={`${businessName} in ${area}`}
+          sizes={hero === "wide" ? "100vw" : "(min-width: 1024px) 1024px, 100vw"}
+          // People stand in the upper part of a tall photo, and a wide crop would cut off their heads.
+          className={cover.height > cover.width ? "object-[50%_12%]" : undefined}
+          isFirst
+        />
       </div>
     );
 

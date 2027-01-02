@@ -5,6 +5,7 @@ what the person says on a call, and the sections of the page (`apps/web/src/lib/
 """
 
 from dataclasses import dataclass
+from typing import Literal
 
 from app.models import Niche, Sector
 
@@ -23,6 +24,8 @@ class SectorInfo:
     message: str
     # Usual services, shown as marked examples until the real ones are typed in.
     examples: tuple[str, ...]
+    # The colour a new page starts with. The person can pick another.
+    accent: Literal["rust", "forest", "ink", "plum"] = "rust"
 
 
 SECTORS: dict[Sector, SectorInfo] = {
@@ -40,6 +43,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Stone and aggregates from {area}", "Send the size, the tonnage and the site, and ask for a quote.",
         "I would like a quote for aggregates. Size, tonnage and site:",
         ("Granite, by size", "Stone dust", "Sharp sand", "Delivery to site"),
+        "ink",
     ),
     Sector.LAW_FIRM: SectorInfo(
         "Law firm", "a law firm", Niche.PROFESSIONAL,
@@ -47,6 +51,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Speak to a lawyer in {area}", "Tell us what you need help with, and book a consultation.",
         "I would like to book a consultation.",
         ("Company and commercial", "Property and land", "Family matters", "Disputes"),
+        "ink",
     ),
     Sector.REAL_ESTATE: SectorInfo(
         "Real estate", "a real estate company", Niche.CAR_PROPERTY,
@@ -54,6 +59,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Find your next property in {area}", "Ask what is available, and book an inspection.",
         "I would like to book an inspection. I am looking for:",
         ("Homes for sale", "Homes to rent", "Land", "Property management"),
+        "forest",
     ),
     Sector.LOGISTICS: SectorInfo(
         "Logistics and haulage", "a logistics company", Niche.LOGISTICS,
@@ -67,9 +73,10 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Clinic and dental", "a clinic", Niche.CLINIC_SPA,
         frozenset({"clinics", "dental", "dentist", "dental clinic", "hospital", "hospitals", "medical centre",
                    "clinics dental", "clinics and dental"}),
-        "See someone about it in {area}", "Ask a question, or choose a day and book a visit.",
+        "Book your visit in {area}", "Ask a question, or choose a day and book a visit.",
         "I would like to book a visit. The day that suits me:",
         ("Consultations", "Check-ups", "Dental care", "Laboratory tests"),
+        "forest",
     ),
     Sector.PRIVATE_SCHOOL: SectorInfo(
         "Private school", "a private school", Niche.SCHOOL,
@@ -78,6 +85,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "See the school in {area}", "Ask about admission and fees, or book a visit.",
         "I would like to visit the school and ask about admission.",
         ("Nursery", "Primary", "Secondary", "After-school lessons"),
+        "plum",
     ),
     Sector.EVENT_CENTRE: SectorInfo(
         "Event centre", "an event centre", Niche.EVENT_CENTRE,
@@ -85,6 +93,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Plan your next event in {area}", "Send your date and ask if it is free.",
         "I would like to know if the hall is free on this date:",
         ("Weddings", "Birthdays", "Conferences", "Company events"),
+        "plum",
     ),
     Sector.HOTEL_SHORTLET: SectorInfo(
         "Hotel and short-let", "a place to stay", Niche.HOTEL_SHORTLET,
@@ -93,6 +102,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Stay in {area}", "Send your dates and ask what is free.",
         "I would like to book a room. My dates:",
         ("Rooms", "Short-let apartments", "Airport pickup", "Meeting room"),
+        "forest",
     ),
     Sector.AUTO: SectorInfo(
         "Auto dealer and workshop", "an auto company", Niche.CAR_PROPERTY,
@@ -101,6 +111,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Talk to us about your car in {area}", "Tell us the car and what you need, and book a time.",
         "I would like to book a time. The car and what I need:",
         ("Cars for sale", "Inspection before you buy", "Servicing", "Repairs"),
+        "ink",
     ),
     Sector.SOLAR: SectorInfo(
         "Solar and energy", "a solar and energy company", Niche.CONTRACTOR,
@@ -115,6 +126,7 @@ SECTORS: dict[Sector, SectorInfo] = {
         "Order from the maker in {area}", "Tell us the product and the quantity, and ask for a quote.",
         "I would like a quote. Product and quantity:",
         ("Bulk orders", "Custom production", "Packaging", "Supply to distributors"),
+        "ink",
     ),
 }  # fmt: skip
 
