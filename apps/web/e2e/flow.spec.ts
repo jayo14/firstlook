@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 
 import { addLead, openNewAccount, PHOTO, signIn, watchErrors } from "./helpers";
@@ -154,7 +156,7 @@ test("setup ends with a real search and a first preview", async ({ page }) => {
 
   await page.getByRole("button", { name: /^Kind of business/ }).click();
   await expect(page.getByRole("menuitemradio", { name: "Event centres" })).toBeChecked();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(15);
+  await expect(page.getByRole("menuitemradio")).toHaveCount(17);
   await page.getByRole("menuitemradio", { name: "All kinds" }).click();
   await expect(page.getByText(/^(Hotels and short-lets|Real estate|Private schools)\. /).first()).toBeVisible();
 
@@ -219,6 +221,63 @@ test("a call has its script, and its result plans the next step", async ({ page 
   await page.getByRole("link", { name: "Send the preview" }).click();
   await page.getByRole("button", { name: "Make it now" }).click();
   await expect(page.getByLabel(/Message to/)).toHaveValue(/\/p\/call-hall-yaba/);
+  noErrors();
+});
+
+test("a sector lead is filtered, exported and gets its own page", async ({ page, browser }) => {
+  const noErrors = watchErrors(page);
+  await signIn(page);
+  await page.goto("/app/leads?add=1");
+  await page.getByLabel("Business name").fill("Olumo Rock Quarry");
+  await page.getByRole("dialog").getByLabel("Sector").selectOption({ label: "Quarry and mining" });
+  await page.getByLabel("Their website").selectOption({ label: "Dead website" });
+  await page.getByRole("dialog").getByLabel("Area").fill("Abeokuta");
+  await page.getByLabel("Phone", { exact: true }).fill("0803 000 0601");
+  await page.getByLabel("Old or broken website").fill("olumo.example");
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByText("Broken website. Quarry and mining in Abeokuta")).toBeVisible();
+
+  await page.getByRole("link", { name: "2. Preview" }).click();
+  const live = page.getByLabel("Live preview");
+  await expect(live.getByText("Ask for a quote on WhatsApp")).toBeVisible();
+  await expect(live.getByText("has not confirmed them")).toBeVisible();
+  await page.getByRole("button", { name: "Add a customer" }).click();
+  await page.getByLabel("Words of customer 1").fill("They came on time.");
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("This cannot be empty.")).toBeVisible();
+  await page.getByLabel("Name of customer 1").fill("Bola");
+  await page.getByLabel("Source of customer 1").fill("Google review");
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published", { exact: true })).toBeVisible();
+  const url = (await page.getByRole("link", { name: /\/p\/olumo-rock-quarry/ }).getAttribute("href")) ?? "";
+
+  const visitor = await (await browser.newContext({ viewport: { width: 375, height: 800 } })).newPage();
+  await visitor.goto(url);
+  await expect(visitor.getByText("Not the official website.")).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Materials" })).toBeVisible();
+  await expect(visitor.getByText("They came on time.")).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Ask for a quote on WhatsApp" })).toHaveAttribute(
+    "href",
+    /wa\.me\/2348030000601\?text=Hello%20Olumo/,
+  );
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+
+  await page.goto("/app/leads");
+  const lead = page.getByRole("link", { name: /^Olumo Rock Quarry/ });
+  await page.getByLabel("Sector").selectOption({ label: "Law firm" });
+  await expect(page.getByText("No leads match")).toBeVisible();
+  await page.getByLabel("Sector").selectOption({ label: "Quarry and mining" });
+  await page.getByLabel("Website", { exact: true }).selectOption({ label: "Dead website" });
+  await page.getByLabel("Last call").selectOption({ label: "Not called" });
+  await page.getByLabel("Next follow-up").selectOption({ label: "None planned" });
+  await expect(lead).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export call list" }).click();
+  const file = await readFile(await (await download).path(), "utf8");
+  expect(file).toContain("Business,Sector,Phone,Website evidence,Opener,Sample URL");
+  expect(file).toContain("Olumo Rock Quarry,Quarry and mining,0803 000 0601");
+  expect(file).toContain("olumo.example does not load");
+  expect(file).toContain(url);
   noErrors();
 });
 
