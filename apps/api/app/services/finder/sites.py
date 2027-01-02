@@ -29,12 +29,13 @@ _HEADERS = {
     "Accept": "text/html,*/*;q=0.5",
 }
 _GONE = frozenset({404, 410})
-_EMPTY_PAGE = re.compile(
+# The address opens, but nobody has put a website on it.
+_PLACEHOLDER = re.compile(
     r"domain (is|may be) for sale|buy this domain|domain has expired|this domain is parked|"
-    r"account (has been )?suspended|"
     r"website (is )?coming soon|under construction|default web ?page|welcome to nginx|index of /",
     re.IGNORECASE,
 )
+_SUSPENDED = re.compile(r"account (has been )?suspended", re.IGNORECASE)
 
 
 class UnsafeAddressError(Exception):
@@ -88,8 +89,10 @@ def _visit(client: httpx.Client, url: str) -> SiteState:
         if status in _GONE or status >= 500:
             return SiteState.BROKEN
         # Other refusals usually mean the site blocks checkers, so it is there.
-        if status < 400 and _EMPTY_PAGE.search(body):
+        if status < 400 and _SUSPENDED.search(body):
             return SiteState.BROKEN
+        if status < 400 and _PLACEHOLDER.search(body):
+            return SiteState.PARKED
         return SiteState.WORKING if url.startswith("https://") else SiteState.INSECURE
     return SiteState.BROKEN
 
@@ -121,7 +124,8 @@ def read_site(host: str) -> tuple[str, str] | None:
                     if status in {301, 302, 303, 307, 308} and location:
                         url = urljoin(url, location)
                         continue
-                    return (url, body) if status < 400 and not _EMPTY_PAGE.search(body) else None
+                    is_empty = _PLACEHOLDER.search(body) or _SUSPENDED.search(body)
+                    return (url, body) if status < 400 and not is_empty else None
             except UnsafeAddressError:
                 return None
             except (httpx.HTTPError, httpx.InvalidURL, OSError, UnicodeError, ValueError):

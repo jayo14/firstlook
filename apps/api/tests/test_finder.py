@@ -137,7 +137,8 @@ def page(status: int = 200, text: str = "<h1>Welcome</h1>", **headers: str) -> h
         ({"https://a.example/": page(403)}, SiteState.WORKING),
         ({"https://a.example/": page(404)}, SiteState.BROKEN),
         ({"https://a.example/": page(503)}, SiteState.BROKEN),
-        ({"https://a.example/": page(text="This domain is for sale")}, SiteState.BROKEN),
+        ({"https://a.example/": page(text="This domain is for sale")}, SiteState.PARKED),
+        ({"https://a.example/": page(text="Account suspended")}, SiteState.BROKEN),
         ({"http://a.example/": page()}, SiteState.INSECURE),
         ({}, SiteState.BROKEN),
         (

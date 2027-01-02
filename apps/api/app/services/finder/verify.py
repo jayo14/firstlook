@@ -11,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models import Lead, Niche, Place, SiteState, User
+from app.models import Lead, Niche, Place, Sector, SiteState, User
 from app.services.finder.overture import is_own_website
 from app.services.finder.ratings import is_fresh, open_serper, rate_places, spend, top_nearby
 from app.services.finder.search import (
@@ -25,9 +25,10 @@ from app.services.finder.search import (
     same_name,
 )
 from app.services.finder.sites import check_site
-from app.services.finder.trades import SEARCHES
+from app.services.finder.trades import SEARCHES, SECTOR_SEARCHES
 from app.services.leads import get_lead
 from app.services.research.tools import TOOLS, ToolFailure, search_google
+from app.services.websites import set_website_status, status_of
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +137,7 @@ async def verify_lead(db: AsyncSession, user: User, lead_id: uuid.UUID) -> Lead:
     if place.site_state == SiteState.UNCHECKED:
         raise AppError(503, "unavailable", "Could not check for a website. Try again in a minute.")
 
-    kind = SEARCHES.get(Niche(lead.niche))
+    kind = SECTOR_SEARCHES[Sector(lead.sector)] if lead.sector else SEARCHES.get(Niche(lead.niche))
     nearby = await top_nearby(db, user.id, user.country, place, kind, lead.area) if kind and place.rated_at else []
 
     lead = await get_lead(db, user.id, lead_id, lock=True)
@@ -146,6 +147,7 @@ async def verify_lead(db: AsyncSession, user: User, lead_id: uuid.UUID) -> Lead:
     # An old website that loads without a secure connection is already known to be the reason for the lead.
     known = place.site_state == SiteState.INSECURE and place.website == lead.existing_url
     lead.found_website = place.website if is_up and not known else None
+    set_website_status(lead, status_of(place.site_state))
     lead.site_checked_at = datetime.now(UTC)
     if lead.found_website:
         lead.verification_checks = {**lead.verification_checks, "no_site": False}

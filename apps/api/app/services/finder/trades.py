@@ -8,7 +8,7 @@ restaurants were removed for that reason. See docs/kinds-of-business.md for the 
 import re
 from dataclasses import dataclass
 
-from app.models import Niche
+from app.models import Niche, Sector
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,7 @@ class Trade:
     # What to type into Google Maps to see the best known ones nearby.
     search: str
     categories: frozenset[str]
+    sector: Sector | None = None
 
 
 TRADES: dict[str, Trade] = {
@@ -29,6 +30,7 @@ TRADES: dict[str, Trade] = {
              "vision_or_eye_care_clinic", "optometry", "fertility_clinic", "physical_therapy", "laboratory_testing",
              "diagnostic_services", "medical_service_organization", "medical_spa", "veterinarian"}
         ),
+        Sector.CLINIC,
     ),
     "schools": Trade(
         Niche.SCHOOL,
@@ -37,6 +39,7 @@ TRADES: dict[str, Trade] = {
             {"school", "private_school", "education", "preschool", "day_care_preschool", "elementary_school",
              "middle_school", "high_school", "religious_school", "montessori_school"}
         ),
+        Sector.PRIVATE_SCHOOL,
     ),
     "training": Trade(
         Niche.SCHOOL,
@@ -54,6 +57,7 @@ TRADES: dict[str, Trade] = {
             {"hotel", "lodging", "lodge", "service_apartment", "resort", "beach_resort", "bed_and_breakfast",
              "guest_house", "vacation_rental", "holiday_rental_home", "hostel"}
         ),
+        Sector.HOTEL_SHORTLET,
     ),
     "event_centres": Trade(
         Niche.EVENT_CENTRE,
@@ -62,6 +66,7 @@ TRADES: dict[str, Trade] = {
             {"event_venue", "venue_and_event_space", "party_and_event_planning", "wedding_planning", "wedding_venue",
              "banquet_hall", "conference_center", "auditorium", "caterer"}
         ),
+        Sector.EVENT_CENTRE,
     ),
     "real_estate": Trade(
         Niche.CAR_PROPERTY,
@@ -70,6 +75,7 @@ TRADES: dict[str, Trade] = {
             {"real_estate_agent", "real_estate_service", "real_estate", "commercial_real_estate", "home_developer",
              "property_management", "apartments", "real_estate_investment"}
         ),
+        Sector.REAL_ESTATE,
     ),
     "construction": Trade(
         Niche.CONTRACTOR,
@@ -78,11 +84,29 @@ TRADES: dict[str, Trade] = {
             {"building_or_construction_service", "contractor", "engineering_service", "architectural_designer",
              "roofing", "windows_installation", "land_surveying", "custom_home_builder"}
         ),
+        Sector.CONSTRUCTION,
     ),
     "solar": Trade(
         Niche.CONTRACTOR,
         "solar and inverter companies",
-        frozenset({"solar_installation", "home_security", "hvac_service", "elevator_service"}),
+        frozenset(
+            {"solar_installation", "energy_company", "b2b_energy_and_utility_service", "home_security",
+             "hvac_service", "elevator_service"}
+        ),
+        Sector.SOLAR,
+    ),
+    # Few are listed. Around Lagos and Abeokuta the open data has about 20.
+    "quarries": Trade(
+        Niche.CONTRACTOR,
+        "quarries and granite suppliers",
+        frozenset({"b2b_mining", "granite_supplier"}),
+        Sector.QUARRY,
+    ),
+    "manufacturing": Trade(
+        Niche.CONTRACTOR,
+        "manufacturing companies",
+        frozenset({"manufacturer", "metal_fabricator", "industrial_company", "commercial_industrial"}),
+        Sector.MANUFACTURING,
     ),
     "furniture": Trade(
         Niche.FURNITURE,
@@ -96,6 +120,7 @@ TRADES: dict[str, Trade] = {
             {"attorney_or_law_firm", "legal_service", "immigration_law", "personal_injury_law", "real_estate_law",
              "corporate_or_business_law"}
         ),
+        Sector.LAW_FIRM,
     ),
     "consultants": Trade(
         Niche.PROFESSIONAL,
@@ -107,13 +132,18 @@ TRADES: dict[str, Trade] = {
     ),
     "car_dealers": Trade(
         Niche.CAR_PROPERTY,
-        "car dealers",
-        frozenset({"auto_dealer", "used_auto_dealer", "car_dealer", "used_car_dealer", "auto_company"}),
+        "car dealers and auto workshops",
+        frozenset(
+            {"auto_dealer", "used_auto_dealer", "car_dealer", "used_car_dealer", "auto_company", "truck_dealer",
+             "automotive_repair", "auto_body_shop", "truck_repair"}
+        ),
+        Sector.AUTO,
     ),
     "logistics": Trade(
         Niche.LOGISTICS,
         "logistics and cargo companies",
         frozenset({"freight_and_cargo_service", "shipping_center", "courier_and_delivery_service", "moving_service"}),
+        Sector.LOGISTICS,
     ),
     "travel": Trade(
         Niche.TRAVEL,
@@ -128,6 +158,9 @@ TRADES: dict[str, Trade] = {
 
 # What people pick to search every kind at once.
 ALL_TRADES = "all"
+
+# The same question for a lead that has a sector.
+SECTOR_SEARCHES: dict[Sector, str] = {trade.sector: trade.search for trade in TRADES.values() if trade.sector}
 
 # The same question for a lead added by hand, which has no kind from the list. Two of the types are too wide for it.
 SEARCHES: dict[Niche, str] = {

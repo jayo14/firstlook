@@ -9,34 +9,26 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, describe_problem, not_found
-from app.models import EventKind, Lead, LeadEvent, LeadSource, LeadStatus, Niche, Preview, User
+from app.models import EventKind, Lead, LeadEvent, LeadSource, LeadStatus, Niche, Preview, Sector, User, WebsiteStatus
 from app.schemas import ImportRow, ImportRowResult, LeadCreate, LeadUpdate
 from app.services.contacts import clean_phone, require_contact
 from app.services.events import is_paid, log, set_status
+from app.services.sectors import SECTORS, parse_sector, plain_words
+from app.services.websites import confirm_website_status, parse_website_status
 
+# Words for the wider types. The sectors have their own, which are tried first.
 _NICHE_WORDS = {
-    Niche.EVENT_CENTRE: {"event", "events", "event centre", "event center", "event hall", "hall"},
-    Niche.CAR_PROPERTY: {
-        "car", "cars", "car dealer", "cars and property", "property", "real estate", "auto", "car property",
-    },
-    Niche.HOTEL_SHORTLET: {
-        "hotel", "hotels", "shortlet", "short let", "short-let", "hotel and short-let", "hotels and short-lets",
-        "hotel shortlet", "apartment", "guest house", "lodge",
-    },
-    Niche.CLINIC_SPA: {"clinic", "clinics", "dentist", "dental clinic", "hospital", "clinic and spa", "clinic spa"},
+    Niche.CAR_PROPERTY: {"cars and property", "car property"},
+    Niche.CLINIC_SPA: {"clinic and spa", "clinic spa"},
     Niche.SALON_FOOD: {
         "salon", "food", "restaurant", "salon and food", "barber", "spa", "kitchen", "catering", "salon food",
     },
-    Niche.SCHOOL: {"school", "schools", "private school", "academy", "college", "training", "school and training"},
+    Niche.SCHOOL: {"training", "training institute", "school and training"},
     Niche.PROFESSIONAL: {
-        "law", "law firm", "lawyer", "accountant", "accounting", "consultant", "consulting", "professional",
-        "law and consulting",
+        "accountant", "accounting", "consultant", "consulting", "professional", "law and consulting",
     },
-    Niche.CONTRACTOR: {
-        "construction", "builder", "contractor", "architect", "engineering", "solar", "building and solar",
-    },
+    Niche.CONTRACTOR: {"engineering", "building and solar"},
     Niche.FURNITURE: {"furniture", "interior", "interiors", "interior design", "furniture and interiors"},
-    Niche.LOGISTICS: {"logistics", "cargo", "courier", "shipping", "haulage", "logistics and cargo"},
     Niche.TRAVEL: {"travel", "tours", "travel agency", "car hire", "car rental", "travel and car hire"},
 }  # fmt: skip
 
@@ -63,6 +55,7 @@ async def count_by_status(db: AsyncSession, user_id: uuid.UUID) -> dict[LeadStat
 async def create_lead(db: AsyncSession, user: User, data: LeadCreate) -> Lead:
     values = data.model_dump() | {"phone": clean_phone(data.phone, user.country)}
     lead = Lead(user_id=user.id, currency=user.currency, source=LeadSource.MANUAL.value, **values)
+    confirm_website_status(lead, data.website_status)
     require_contact(lead)
     return await add_lead(db, lead)
 
@@ -81,16 +74,30 @@ async def add_lead(db: AsyncSession, lead: Lead) -> Lead:
 
 async def update_lead(db: AsyncSession, user: User, lead_id: uuid.UUID, data: LeadUpdate) -> Lead:
     lead = await get_lead(db, user.id, lead_id, lock=True)
+    before = lead.website_status
     changes = data.model_dump(exclude_unset=True)
     if "phone" in changes:
         changes["phone"] = clean_phone(data.phone, user.country)
     status = changes.pop("status", None)
+    website_status = changes.pop("website_status", None)
+    changes = {name: value for name, value in changes.items() if getattr(lead, name) != value}
     for name, value in changes.items():
         setattr(lead, name, value)
     if changes.keys() & {"business_name", "area", "phone", "email", "existing_url"}:
         # The last website check was about other details.
         lead.site_checked_at, lead.found_website = None, None
+        lead.website_status = WebsiteStatus.UNSURE.value
         lead.rating, lead.reviews, lead.rated_at, lead.nearby = None, None, None, []
+    if "niche" in changes and lead.sector and SECTORS[Sector(lead.sector)].niche != lead.niche:
+        lead.sector = None
+    if website_status is not None and website_status != before:
+        confirm_website_status(lead, WebsiteStatus(website_status))
+    elif (
+        "verification_checks" in changes
+        and lead.verification_checks["no_site"]
+        and lead.website_status == WebsiteStatus.UNSURE
+    ):
+        confirm_website_status(lead, WebsiteStatus.NONE)
     if changes.keys() & {"phone", "email", "instagram_handle", "facebook_url"}:
         require_contact(lead)
     if status is not None and status != lead.status:
@@ -119,7 +126,7 @@ async def change_status(db: AsyncSession, lead: Lead, status: LeadStatus) -> Non
 
 
 def _parse_niche(raw: str) -> str:
-    words = " ".join(raw.lower().replace("_", " ").replace("&", " and ").replace("/", " ").split())
+    words = plain_words(raw)
     return next((niche.value for niche, names in _NICHE_WORDS.items() if words in names), raw)
 
 
@@ -132,6 +139,8 @@ async def check_import(db: AsyncSession, user: User, rows: list[ImportRow]) -> l
                 {
                     "business_name": row.business_name,
                     "niche": _parse_niche(row.niche),
+                    "sector": parse_sector(row.niche),
+                    "website_status": parse_website_status(row.website_status),
                     "area": row.area,
                     "phone": row.phone,
                     "email": row.email,
@@ -166,15 +175,21 @@ async def check_import(db: AsyncSession, user: User, rows: list[ImportRow]) -> l
 
 def _row_problem(error: Mapping[str, Any]) -> str:
     if error["loc"][0] == "niche":
-        return "Use event centre, cars and property, salon and food, clinic and spa, or hotel and short-let."
+        return "Use a sector from the list, such as construction, quarry, law firm or private school."
     return describe_problem(error)
+
+
+def _import_values(data: LeadCreate) -> dict[str, Any]:
+    lead = Lead(**data.model_dump())
+    confirm_website_status(lead, data.website_status)
+    return data.model_dump() | {"opportunity": lead.opportunity, "site_checked_at": lead.site_checked_at}
 
 
 async def import_leads(db: AsyncSession, user: User, leads: list[LeadCreate]) -> int:
     shared = {"user_id": user.id, "currency": user.currency, "source": LeadSource.CSV.value}
     created = await db.scalars(
         insert(Lead)
-        .values([shared | lead.model_dump() for lead in leads])
+        .values([shared | _import_values(lead) for lead in leads])
         .on_conflict_do_nothing(constraint="leads_user_phone_key")
         .returning(Lead.id)
     )

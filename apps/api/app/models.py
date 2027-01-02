@@ -51,6 +51,35 @@ class Niche(StrEnum):
     TRAVEL = "travel"
 
 
+class Sector(StrEnum):
+    """A narrower kind than Niche, for the sectors worth a cold call. See app/services/sectors.py."""
+
+    CONSTRUCTION = "construction"
+    QUARRY = "quarry"
+    LAW_FIRM = "law_firm"
+    REAL_ESTATE = "real_estate"
+    LOGISTICS = "logistics"
+    CLINIC = "clinic"
+    PRIVATE_SCHOOL = "private_school"
+    EVENT_CENTRE = "event_centre"
+    HOTEL_SHORTLET = "hotel_shortlet"
+    AUTO = "auto"
+    SOLAR = "solar"
+    MANUFACTURING = "manufacturing"
+
+
+class WebsiteStatus(StrEnum):
+    """What is known about a lead's website."""
+
+    NONE = "none"
+    DEAD = "dead"
+    # It opens, but shows a domain for sale or an empty placeholder.
+    PARKED = "parked"
+    # Nobody has looked yet, or the details changed since.
+    UNSURE = "unsure"
+    LIVE = "live"
+
+
 class Opportunity(StrEnum):
     """Why this business is worth a message."""
 
@@ -93,6 +122,7 @@ class SiteState(StrEnum):
     SOCIAL = "social"
     UNCHECKED = "unchecked"
     BROKEN = "broken"
+    PARKED = "parked"
     INSECURE = "insecure"
     WORKING = "working"
 
@@ -232,6 +262,9 @@ class Lead(Base):
         UniqueConstraint("user_id", "phone", name="leads_user_phone_key"),
         CheckConstraint(_one_of("status", LeadStatus), name="leads_status_check"),
         CheckConstraint(_one_of("niche", Niche), name="leads_niche_check"),
+        CheckConstraint(_one_of("sector", Sector), name="leads_sector_check"),
+        CheckConstraint(_one_of("website_status", WebsiteStatus), name="leads_website_status_check"),
+        CheckConstraint(_one_of("call_outcome", CallOutcome), name="leads_call_outcome_check"),
         CheckConstraint(_one_of("opportunity", Opportunity), name="leads_opportunity_check"),
         CheckConstraint(_one_of("source", LeadSource), name="leads_source_check"),
         CheckConstraint(_one_of("currency", Currency), name="leads_currency_check"),
@@ -246,6 +279,8 @@ class Lead(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     business_name: Mapped[str]
     niche: Mapped[str]
+    # None for a lead outside the sectors. When set, it decides `niche`.
+    sector: Mapped[str | None]
     area: Mapped[str]
     phone: Mapped[str | None]
     email: Mapped[str | None]
@@ -255,6 +290,7 @@ class Lead(Base):
     # A website that loads, which FirstLook found itself. The person decides whether it is theirs.
     found_website: Mapped[str | None]
     site_checked_at: Mapped[datetime | None]
+    website_status: Mapped[str] = mapped_column(server_default=WebsiteStatus.UNSURE.value)
     # What Google showed on `rated_at`. Without a listing both are None.
     rating: Mapped[Decimal | None] = mapped_column(Numeric(2, 1))
     reviews: Mapped[int | None]
@@ -275,6 +311,8 @@ class Lead(Base):
     verification_checks: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     notes: Mapped[str] = mapped_column(server_default="")
     call_at: Mapped[datetime | None]
+    # How the last call went. None when nobody has called.
+    call_outcome: Mapped[str | None]
     last_pitched_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = _created_at()
 

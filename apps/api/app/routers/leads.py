@@ -201,6 +201,7 @@ async def record_call(lead_id: uuid.UUID, data: CallCreate, user: CurrentUser, d
     """Record how a call went, and plan what comes next. The person made the call themselves."""
     lead = await service.get_lead(db, user.id, lead_id, lock=True)
     log(db, lead, EventKind.CALLED, outcome=data.outcome.value)
+    lead.call_outcome = data.outcome.value
     match data.outcome:
         case CallOutcome.NO_ANSWER:
             advance(db, lead, LeadStatus.CONTACTED)

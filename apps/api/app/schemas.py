@@ -36,10 +36,13 @@ from app.models import (
     PhotoStatus,
     PitchKind,
     ProfileKind,
+    Sector,
     SiteState,
+    WebsiteStatus,
 )
 from app.services.finder.trades import ALL_TRADES, TRADES
 from app.services.next_step import NextStep
+from app.services.sectors import SECTORS
 
 PREVIEW_LINK_TOKEN = "[Preview link]"  # noqa: S105
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -209,7 +212,7 @@ class ProfileUpdate(Input):
     country: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")] | None = None
     currency: Currency | None = None
     channel: Channel | None = None
-    trades: Annotated[list[str], Field(max_length=14), AfterValidator(_known_trades)] | None = None
+    trades: Annotated[list[str], Field(max_length=len(TRADES)), AfterValidator(_known_trades)] | None = None
     payment_details: PaymentDetails | None = None
 
     @model_validator(mode="after")
@@ -252,9 +255,17 @@ class Checks(Input):
     public_only: bool = False
 
 
+def _niche_of_sector(data: Any) -> Any:
+    """A sector decides the type, so the two can never disagree."""
+    if isinstance(data, dict) and (sector := data.get("sector")) in list(Sector):
+        return data | {"niche": SECTORS[Sector(sector)].niche.value}
+    return data
+
+
 class LeadCreate(Input):
     business_name: Name  # type: ignore[valid-type]
     niche: Niche
+    sector: Sector | None = None
     area: Area  # type: ignore[valid-type]
     phone: Phone = None
     email: OptionalEmail = None
@@ -262,12 +273,16 @@ class LeadCreate(Input):
     facebook_url: OptionalFacebook = None
     existing_url: OptionalUrl = None
     opportunity: Opportunity = Opportunity.NO_WEBSITE
+    website_status: WebsiteStatus = WebsiteStatus.UNSURE
     notes: Notes = ""  # type: ignore[valid-type]
+
+    _match_niche = model_validator(mode="before")(_niche_of_sector)
 
 
 class LeadUpdate(Input):
     business_name: Name | None = None  # type: ignore[valid-type]
     niche: Niche | None = None
+    sector: Sector | None = None
     area: Area | None = None  # type: ignore[valid-type]
     phone: Phone = None
     email: OptionalEmail = None
@@ -275,6 +290,7 @@ class LeadUpdate(Input):
     facebook_url: OptionalFacebook = None
     existing_url: OptionalUrl = None
     opportunity: Opportunity | None = None
+    website_status: WebsiteStatus | None = None
     deal_value: Money | None = None
     currency: Currency | None = None
     handover_notes: Notes | None = None  # type: ignore[valid-type]
@@ -283,10 +299,12 @@ class LeadUpdate(Input):
     verification_checks: Checks | None = None
     call_at: AwareDatetime | None = None
 
+    _match_niche = model_validator(mode="before")(_niche_of_sector)
+
     @model_validator(mode="after")
     def required_stay_set(self) -> Self:
         nullable = {
-            "phone", "email", "instagram_handle", "facebook_url", "existing_url", "call_at", "deal_value",
+            "phone", "email", "instagram_handle", "facebook_url", "existing_url", "call_at", "deal_value", "sector",
         }  # fmt: skip
         for name in self.model_fields_set - nullable:
             if getattr(self, name) is None:
@@ -307,6 +325,7 @@ class LeadOut(Output):
     id: uuid.UUID
     business_name: str
     niche: Niche
+    sector: Sector | None
     area: str
     phone: str | None
     email: str | None
@@ -315,6 +334,7 @@ class LeadOut(Output):
     existing_url: str | None
     found_website: str | None
     site_checked_at: datetime | None
+    website_status: WebsiteStatus
     rating: Rating | None
     reviews: int | None
     rated_at: datetime | None
@@ -330,6 +350,7 @@ class LeadOut(Output):
     verification_checks: Checks
     notes: str
     call_at: datetime | None
+    call_outcome: CallOutcome | None
     last_pitched_at: datetime | None
     created_at: datetime
 
@@ -357,6 +378,7 @@ class ImportRow(Input):
     email: str = Field(default="", max_length=300)
     instagram_url: str = Field(default="", max_length=500)
     existing_url: str = Field(default="", max_length=1000)
+    website_status: str = Field(default="", max_length=100)
     notes: str = Field(default="", max_length=8000)
 
 

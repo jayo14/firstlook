@@ -31,6 +31,7 @@ from app.services.finder.verify import verify_place
 from app.services.jobs import enqueue
 from app.services.leads import add_lead
 from app.services.research.tools import ToolFailure
+from app.services.websites import status_of
 from app.worker.tasks import check_sites, load_area
 
 router = APIRouter(prefix="/finder", tags=["finder"])
@@ -41,7 +42,7 @@ _MAX_SAVED_SEARCHES = 30
 
 _BUCKETS: dict[Bucket, ColumnElement[bool]] = {
     "no_website": Place.site_state.in_([SiteState.NONE, SiteState.SOCIAL]),
-    "broken_website": Place.site_state.in_([SiteState.BROKEN, SiteState.INSECURE]),
+    "broken_website": Place.site_state.in_([SiteState.BROKEN, SiteState.PARKED, SiteState.INSECURE]),
     "has_website": Place.site_state.in_([SiteState.WORKING, SiteState.UNCHECKED]),
 }
 
@@ -203,13 +204,14 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
     nearby = (
         await top_nearby(db, user.id, user.country, place, TRADES[trade].search, area.name) if place.rated_at else []
     )
-    broken = place.site_state in {SiteState.BROKEN, SiteState.INSECURE}
+    broken = place.site_state in {SiteState.BROKEN, SiteState.PARKED, SiteState.INSECURE}
     lead = Lead(
         user_id=user.id,
         source=LeadSource.FINDER.value,
         place_id=place.id,
         business_name=place.name,
         niche=TRADES[trade].niche.value,
+        sector=TRADES[trade].sector,
         area=area.name[:60],
         # A landline cannot be on WhatsApp, so it is kept in the notes instead.
         phone=place.phone if place.is_mobile else None,
@@ -222,6 +224,7 @@ async def save_place(data: FinderSave, user: CurrentUser, db: Db) -> LeadOut:
         # Google was searched and showed no working website, so the person does not have to look again.
         verification_checks={"no_site": True} if searched else {},
         site_checked_at=place.site_checked_at,
+        website_status=status_of(place.site_state).value,
         rating=place.rating,
         reviews=place.reviews,
         rated_at=place.rated_at,
